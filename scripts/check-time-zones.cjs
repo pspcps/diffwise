@@ -70,3 +70,11 @@ for(const [step,count] of [[60,24],[30,48],[15,96],[5,288],[1,1440]]){
  assert.equal(timelineTime(from+6*HOUR_MS,'Asia/Kolkata').hour,20);
 }
 console.log('PASS every timeline interval spans a full 24 hours, including 1,440 selectable minute slots.');
+// Public workflow examples must match the converter's actual timezone rules.
+for(const [source, expected] of [['2026-07-15T09:00:00','2026-07-15T21:30:00'],['2026-11-24T09:00:00','2026-11-24T22:30:00']]) {
+ const candidates=checks.wallTimeCandidates(source,'America/Los_Angeles');
+ assert.equal(candidates.length,1);assert.equal(checks.localDateTime(candidates[0],'Asia/Kolkata'),expected);
+}
+assert.equal(checks.wallTimeCandidates('2026-03-08T02:30:00','America/Los_Angeles').length,0);
+assert.deepEqual(checks.wallTimeCandidates('2026-11-01T01:30:00','America/Los_Angeles').map(d=>d.toISOString()),['2026-11-01T08:30:00.000Z','2026-11-01T09:30:00.000Z']);
+console.log('PASS published Pacific/India workflow examples, including spring gap and autumn ambiguity.');

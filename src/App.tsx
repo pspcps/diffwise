@@ -70,6 +70,24 @@ export default function App() {
     }
   }, [isTool, page.id]);
   useEffect(() => {
+    // React replaces the prerendered shell. Restore tool-guide fragments after that swap.
+    const anchor = window.location.hash.slice(1);
+    if (
+      ![
+        "how-to-use",
+        "worked-example",
+        "practical-workflow",
+        "common-questions",
+      ].includes(anchor)
+    )
+      return;
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(anchor)?.scrollIntoView({ block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [page.id]);
+
+  useEffect(() => {
     applyPageMetadata(page);
     const tracker = (
       window as unknown as { gtag?: (...args: unknown[]) => void }

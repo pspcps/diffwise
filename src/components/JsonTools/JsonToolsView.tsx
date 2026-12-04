@@ -1,3 +1,4 @@
+import { exampleJsonSource } from "../../data/jsonExamples";
 import { decodeJsonStrings } from "../../utils/decodeJsonStrings";
 import { parseJsonWithRecovery, JSON_REPAIR_WARNING } from "../../utils/jsonRecovery";
 import StructuredEditor from '../Common/StructuredEditor';
@@ -383,7 +384,7 @@ CLUSTER_HOSTNAME=cluster-node-01.internal`;
 const PAGE_SIZES = [25, 50, 100, 250];
 
 export default function JsonToolsView() {
-  const [source, setSource] = useState("");
+  const [source, setSource] = useState(() => exampleJsonSource(typeof window === "undefined" ? "" : window.location.search));
   const [xmlSource, setXmlSource] = useState("");
   const [yamlSource, setYamlSource] = useState("");
   const [yamlError, setYamlError] = useState("");
