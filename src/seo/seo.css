@@ -201,7 +201,7 @@
   }
 }
 
-.static-tool-shell{height:100dvh;min-height:520px;background:#0f1412;color:#e4ebdd;box-sizing:border-box;display:flex;flex-direction:column}
+.static-tool-shell{min-height:280px;background:#0f1412;color:#e4ebdd;box-sizing:border-box;display:flex;flex-direction:column}
 .static-shell-nav{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;height:54px;box-sizing:border-box;border-bottom:1px solid #34433b}
 .static-shell-nav a{display:flex;align-items:center;gap:10px;font-size:14px;text-decoration:none;color:#c8edb6}
 .static-shell-title{padding:20px;font-size:18px;font-weight:600;border-bottom:1px solid #34433b}
@@ -242,3 +242,18 @@
 @media print { .ad-placement { display:none !important; } }
 
 .information-document { flex:1; min-height:0; height:100%; width:100%; overflow-y:auto; }
+
+.guide-contents { display:flex; flex-wrap:wrap; gap:10px 20px; padding:18px 0; margin:16px 0; border-block:1px solid #344435; font-size:13px; }
+.guide-contents a, .worked-guide a { color:var(--user-accent,#c8edb6); text-underline-offset:4px; }
+.worked-guide, .search-faq { scroll-margin-top:20px; }
+.detailed-workflow > section { margin:24px 0; }
+.detailed-workflow .workflow-maintenance { font-size:12px; }
+.workflow-actions { display:flex; align-items:center; gap:12px 20px; flex-wrap:wrap; margin-top:16px; font-size:13px; }
+.workflow-actions button { border:1px solid #52675a; border-radius:8px; background:#203326; color:#e4ebdd; padding:9px 14px; cursor:pointer; }
+.workflow-actions button:focus-visible, .workflow-table-scroll:focus-visible { outline:2px solid var(--user-accent,#c8edb6); outline-offset:3px; }
+.workflow-table-scroll { overflow-x:auto; max-width:100%; }
+.workflow-table-scroll table { width:100%; min-width:560px; border-collapse:collapse; font-size:13px; }
+.workflow-table-scroll th, .workflow-table-scroll td { padding:14px; text-align:left; vertical-align:top; border:1px solid #344435; line-height:1.7; }
+.workflow-table-scroll thead { background:#203326; }
+.workflow-table-scroll tbody th { width:25%; font-weight:600; }
+.workflow-table-scroll td { color:#b4c1b8; }

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import guides from "./tool-guides.json";
 interface Guide {
   title: string;
@@ -9,10 +10,21 @@ interface Guide {
 }
 export default function ToolGuide({ toolId }: { toolId: string }) {
   const guide = (guides as Record<string, Guide>)[toolId];
+  const element = useRef<HTMLElement>(null);
+  useEffect(() => {
+    // Also runs when a lazy-loaded page (such as Resume Builder) finally mounts.
+    if (window.location.hash !== "#worked-example") return;
+    const frame = requestAnimationFrame(() =>
+      element.current?.scrollIntoView({ block: "start" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [toolId]);
   if (!guide) return null;
   return (
     <section
       className="worked-guide"
+      id="worked-example"
+      ref={element}
       aria-label="Worked example and limitations"
     >
       <p className="search-eyebrow">PRACTICAL WALKTHROUGH</p>

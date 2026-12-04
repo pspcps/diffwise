@@ -1,5 +1,7 @@
+import toolPages from "./tool-pages.json";
 import { CONTACT_EMAIL } from "../data/contact";
-export type InformationId = "about" | "privacy" | "contact" | "terms";
+export type InformationId =
+  "about" | "privacy" | "contact" | "terms" | "guides";
 export interface InformationSection {
   heading: string;
   paragraphs: string[];
@@ -12,6 +14,68 @@ export interface InformationPage {
   sections: InformationSection[];
 }
 export const SITE_INFORMATION: InformationPage[] = [
+  {
+    id: "guides",
+    name: "Tool Guides & Worked Examples",
+    description:
+      "Solve practical development tasks with PSDevTool: worked inputs, expected results, troubleshooting and limitations for JSON, APIs, time zones and other browser tools.",
+    sections: [
+      {
+        heading: "Start with the task you are trying to complete",
+        paragraphs: [
+          "Each guide sits on the same page as its tool. Follow an example, compare the expected result and return to the workspace when you are ready. The JSON, API and Time Zones guides also walk through common failure cases in detail.",
+          "Examples use synthetic data. Check inferred JSON repairs, token trust and conversion assumptions before relying on a result. These guides explain the implemented tools; they do not promise that every external API, browser or file format behaves identically.",
+        ],
+        links: [
+          {
+            label:
+              "Inspect an encoded JSON response, repair syntax and fold nested data",
+            href: "/tools/json-formatter/#practical-workflow",
+          },
+          {
+            label: "Understand PST/PDT, fixed offsets and repeated local times",
+            href: "/tools/time-zone-converter/#practical-workflow",
+          },
+          {
+            label: "Diagnose browser API failures and CORS preflights",
+            href: "/tools/api-client/#practical-workflow",
+          },
+        ],
+      },
+      ...toolPages.map((tool) => ({
+        heading: tool.name,
+        paragraphs: [tool.description],
+        links: [
+          {
+            label: `Read the ${tool.name} example and limitations`,
+            href: tool.path + "#worked-example",
+          },
+        ],
+      })),
+      {
+        heading: "Resume Builder",
+        paragraphs: [
+          "Choose a role profile and layout, edit your details and export a browser-generated PDF. The resume guide explains page size, print settings, reading order and why a formatting estimate cannot guarantee an ATS result.",
+        ],
+        links: [
+          { label: "Read the resume guide", href: "/resume/#worked-example" },
+        ],
+      },
+      {
+        heading: "Corrections and maintenance",
+        paragraphs: [
+          "Examples and implementation are maintained in the public repository. Report an incorrect result with a synthetic input, the selected settings and the result you expected. The detailed workflows include technical references so you can check their underlying assumptions.",
+        ],
+        links: [
+          { label: "Report a correction", href: "/contact/" },
+          {
+            label: "View source and change history",
+            href: "https://github.com/pspcps/diffwise",
+          },
+        ],
+      },
+    ],
+  },
   {
     id: "about",
     name: "About PSDevTool",

@@ -1,0 +1,174 @@
+{
+  "json": {
+    "title": "Inspect an API response with JSON encoded inside JSON",
+    "summary": "A response can be valid JSON and still hide its useful data inside a string. This workflow separates decoding, syntax repair and formatting so you can inspect the result without quietly changing unrelated values.",
+    "sample": {
+      "title": "Synthetic response with an encoded body",
+      "input": "{\n  \"coord_id\": \"demo-42\",\n  \"body\": \"{\\\"items\\\":[{\\\"id\\\":\\\"demo-42\\\",\\\"address\\\":{\\\"city\\\":\\\"Las Vegas\\\",\\\"countryCode\\\":\\\"USA\\\"},\\\"access\\\":[{\\\"lat\\\":36.17225,\\\"lng\\\":-115.0549}]}]}\",\n  \"status\": 200\n}",
+      "output": "{\n  \"coord_id\": \"demo-42\",\n  \"body\": {\n    \"items\": [\n      {\n        \"id\": \"demo-42\",\n        \"address\": {\n          \"city\": \"Las Vegas\",\n          \"countryCode\": \"USA\"\n        },\n        \"access\": [\n          {\n            \"lat\": 36.17225,\n            \"lng\": -115.0549\n          }\n        ]\n      }\n    ]\n  },\n  \"status\": 200\n}",
+      "href": "/tools/json-formatter/?example=nested-response",
+      "action": "Open the decoded sample in JSON Studio"
+    },
+    "steps": [
+      {
+        "heading": "1. Recognize a string rather than a nested object",
+        "text": "In the raw response, body begins with a quote before its opening brace. The backslashes escape quotes within that string; they are part of the outer representation, not stray characters to delete globally. A backslash in a Windows path or an escaped quote in a street name may be intentional."
+      },
+      {
+        "heading": "2. Decode complete containers, then inspect their types",
+        "text": "Leave Decode nested JSON strings enabled and paste the sample into the left editor. Complete strings containing objects or arrays become structured values recursively, including containers inside arrays. The source and preview show the same transformed data, and a status message reports decoded fields. Plain text, numeric strings and malformed embedded fragments remain strings. Disable decoding before pasting when a downstream API expects the original string type."
+      },
+      {
+        "heading": "3. Distinguish repair from decoding",
+        "text": "Repair JSON automatically concerns invalid outer syntax, such as a trailing comma or a missing closing bracket. A repair warning means the parser inferred a correction; compare the result with the original before exporting. Successful parsing does not verify required properties, business rules or a JSON Schema. Decoding a valid body string is a separate type conversion and is controlled by its own checkbox."
+      },
+      {
+        "heading": "4. Inspect only the branch you need",
+        "text": "Use the gutter arrow beside body to collapse that object, then click the same arrow or the ellipsis to reopen it. Its sibling status remains visible. Expand all and Collapse all affect the document; the right preview has independent tree toggles. Array badges show item counts, so access in this sample should contain one item. Use the copy icon on a preview value when you need only that branch."
+      },
+      {
+        "heading": "5. Export deliberately",
+        "text": "Sort keys A–Z changes object key order, while array item order stays intact. Format produces readable whitespace and Minify removes it. Converting to XML or YAML introduces different type and structural conventions; inspect a round trip before replacing the source. Work with synthetic payloads when sharing screenshots or bug reports."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "body still displays as a quoted string",
+        "reason": "Decoding is off, or the embedded text is not a complete valid JSON object or array.",
+        "action": "Enable decoding and paste again, or enable it on the current document. Check the embedded text rather than deleting every backslash."
+      },
+      {
+        "symptom": "The preview parses, but the editor cannot fold an incomplete branch",
+        "reason": "The preview can recover malformed JSON while the source retains the text being edited.",
+        "action": "Review the warning and apply the repair/format control before folding that branch. Keep a copy of the original if an inferred value matters."
+      },
+      {
+        "symptom": "A copied payload is rejected by another API",
+        "reason": "Decoding changed a field from a string to an object, or recovery inferred syntax that the API did not intend.",
+        "action": "Turn decoding off before pasting the original and validate the target API’s expected types. Formatting is not schema validation."
+      }
+    ],
+    "references": [
+      {
+        "label": "RFC 8259: JSON strings and escaping",
+        "href": "https://www.rfc-editor.org/rfc/rfc8259#section-7"
+      }
+    ]
+  },
+  "time": {
+    "title": "Convert Pacific time to India time without mixing PST and PDT",
+    "summary": "For a meeting, use a city timezone and an exact date. For a log carrying a literal UTC offset, use that fixed offset. Those are different questions, even when the timezone labels look similar.",
+    "sample": {
+      "title": "Same local meeting hour, different seasonal offset",
+      "input": "America/Los_Angeles, 2026-07-15 09:00\nAmerica/Los_Angeles, 2026-11-24 09:00",
+      "output": "July: PDT (UTC−07:00) → Asia/Kolkata 21:30, same day\nNovember: PST (UTC−08:00) → Asia/Kolkata 22:30, same day"
+    },
+    "steps": [
+      {
+        "heading": "1. Choose a city for a recurring human schedule",
+        "text": "Enable Show all time zones and select America/Los_Angeles as the source and Asia/Kolkata as the target. The compact major list uses fixed standard offsets. Its UTC−08:00 entry stays eight hours behind UTC all year and therefore cannot represent Pacific daylight time in July."
+      },
+      {
+        "heading": "2. Enter the date before comparing hours",
+        "text": "Set the source to 2026-07-15T09:00:00. The target should be 21:30:00 on that date because Kolkata is 12 hours and 30 minutes ahead of Los Angeles then. Change the source to 2026-11-24T09:00:00: the target becomes 22:30:00, with a 13 hour and 30 minute difference. India does not change its offset for daylight saving in these examples."
+      },
+      {
+        "heading": "3. Pause the moving clock while editing",
+        "text": "Focusing an editable time or timestamp field pauses live updates, protecting the cursor and the value you are entering. Resume live clocks or Now returns to current time. The 12/24-hour option changes how clocks and labels display; editable date/time fields retain their 24-hour ISO-style format."
+      },
+      {
+        "heading": "4. Handle missing and repeated local times",
+        "text": "In Los Angeles, 2026-03-08 02:30 does not occur because the spring clock skips forward. On 2026-11-01, 01:30 occurs twice: once at UTC−07:00 and once at UTC−08:00. Use the converter’s ambiguity choices and record the intended offset. An unexplained local timestamp cannot identify which occurrence a system intended."
+      },
+      {
+        "heading": "5. Compare the same instant across the planner",
+        "text": "Each aligned planner column represents one shared instant, even when one row shows the previous date. Choose a 15-minute interval for a quarter-hour meeting or enter an exact reference time. Smaller intervals add horizontally scrollable columns while retaining a 24-hour elapsed window. A daylight-saving transition can repeat or skip a local hour; 24 elapsed hours do not always equal one local calendar day."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "The result is one hour different from an online example",
+        "reason": "The example may use PDT while the tool selection is fixed PST, or the dates differ.",
+        "action": "Compare the exact date, city identifier and numeric UTC offsets. Avoid using an abbreviation alone as a scheduling instruction."
+      },
+      {
+        "symptom": "The result is in 1970 or far in the future",
+        "reason": "A Unix timestamp may have been interpreted in the wrong unit.",
+        "action": "Check whether the producer sends seconds or milliseconds. 1700000000 seconds and 1700000000000 milliseconds identify the same instant."
+      },
+      {
+        "symptom": "A cell is highlighted as working hours, but a teammate is unavailable",
+        "reason": "The shading is a local-hour guide rather than a personal calendar.",
+        "action": "Confirm availability and holidays with the participant. The planner does not read calendars or send invitations."
+      }
+    ],
+    "references": [
+      {
+        "label": "IANA: why timezone rules and data change",
+        "href": "https://www.iana.org/time-zones"
+      },
+      {
+        "label": "MDN: Intl.DateTimeFormat and timezone formatting",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat"
+      }
+    ]
+  },
+  "api": {
+    "title": "Find the boundary that failed in a browser API request",
+    "summary": "API Desk can inspect a response that the browser is allowed to read. It cannot override the destination’s CORS policy. Follow the request from browser to server before changing authentication, payload formatting or proxy settings.",
+    "sample": {
+      "title": "Illustrative preflight for a JSON request",
+      "input": "OPTIONS /orders\nOrigin: https://psdevtool.online\nAccess-Control-Request-Method: POST\nAccess-Control-Request-Headers: authorization, content-type",
+      "output": "The server must permit the origin, method and requested headers.\nA successful preflight allows the POST to proceed; it does not establish that the POST will be authorized or succeed."
+    },
+    "steps": [
+      {
+        "heading": "1. Start with an endpoint you are allowed to test",
+        "text": "Record the method, URL and expected response. Use a public read-only endpoint or your own test service first. Never repeat a payment, deletion or production write merely to compare results; use a sandbox and an idempotency mechanism when the API supports one."
+      },
+      {
+        "heading": "2. Separate a readable HTTP response from a network failure",
+        "text": "If API Desk displays an HTTP status and response body, inspect that application response. A 401 often points to missing or invalid authentication, while a 403 can reflect authorization or another server policy. A generic fetch failure is different: check the browser console and Network panel for DNS, TLS, mixed-content, CORS or connectivity errors before guessing the cause."
+      },
+      {
+        "heading": "3. Inspect the preflight when custom headers are involved",
+        "text": "A cross-origin POST using application/json or an Authorization header normally needs an OPTIONS preflight. The destination must allow the requesting origin, method and header names. An allowed preflight is followed by the actual request; that response still needs the appropriate CORS headers. A service accepting a curl request does not establish that it permits a browser origin."
+      },
+      {
+        "heading": "4. Fix the service policy where you control it",
+        "text": "Add the intended origin and supported methods/headers to the test service’s CORS configuration. Do not add Access-Control-Allow-Origin as a request header in API Desk; it is a response permission set by the server. With credentialed cross-origin requests, a wildcard origin is not a replacement for the specific allowed origin and appropriate credentials policy."
+      },
+      {
+        "heading": "5. Use a proxy only after reviewing the data path",
+        "text": "The optional proxy sends the URL, headers and body through another provider. That can change what the browser can read, but it does not grant authorization to an API or make a failing endpoint healthy. Use dummy tokens when exploring it and review the provider’s privacy policy. Remove secrets from locally saved history, copied curl commands and exported collections before sharing them."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "curl succeeds, but API Desk reports a network error",
+        "reason": "The clients have different browser-origin restrictions, network paths or credentials.",
+        "action": "Inspect the browser console and OPTIONS request. Compare URL, method and headers, then check the service’s CORS response headers."
+      },
+      {
+        "symptom": "OPTIONS succeeds but POST returns 401",
+        "reason": "Permission for the browser to send a request is separate from application authentication.",
+        "action": "Check the test token, scheme, expiry and audience against the service. Do not treat a successful preflight as a successful business operation."
+      },
+      {
+        "symptom": "mode: no-cors appears to fix the request in a code snippet",
+        "reason": "A no-cors response is opaque to JavaScript and restricts the request.",
+        "action": "Use a correctly configured service or a reviewed proxy when you need a readable response. An opaque response cannot be inspected like normal JSON."
+      }
+    ],
+    "references": [
+      {
+        "label": "MDN: Cross-Origin Resource Sharing",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+      },
+      {
+        "label": "Fetch Standard: CORS protocol",
+        "href": "https://fetch.spec.whatwg.org/#http-cors-protocol"
+      }
+    ]
+  }
+}

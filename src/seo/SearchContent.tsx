@@ -1,3 +1,4 @@
+import ToolWorkflow from "./ToolWorkflow";
 import ToolGuide from "./ToolGuide";
 import SiteFooter from "./SiteFooter";
 import {
@@ -19,6 +20,7 @@ export default function SearchContent({
     <section
       className="search-content"
       id="how-to-use"
+      tabIndex={-1}
       aria-label={`${page.name} guide`}
     >
       {primary && (
@@ -55,6 +57,19 @@ export default function SearchContent({
         </Heading>
         <p>{page.intro}</p>
       </header>
+      {TOOL_PAGES.some((tool) => tool.id === page.id) && (
+        <nav className="guide-contents" aria-label="On this tool guide">
+          <a href="#worked-example">Worked example</a>
+          {["json", "time", "api"].includes(page.id) && (
+            <a href="#practical-workflow">
+              Detailed workflow & troubleshooting
+            </a>
+          )}
+          <a href="#common-questions">Common questions</a>
+          <a href="/guides/">All tool guides</a>
+          {!primary && <a href="#tool-workspace">Back to workspace ↑</a>}
+        </nav>
+      )}
       {page.id === "notfound" ? (
         <a className="search-return" href="/">
           Browse all 20 tools →
@@ -84,8 +99,9 @@ export default function SearchContent({
             </div>
           )}
           <ToolGuide toolId={page.id} />
+          <ToolWorkflow key={page.id} toolId={page.id} />
           {!!page.faq.length && (
-            <div className="search-faq">
+            <div className="search-faq" id="common-questions">
               <h3>Common questions</h3>
               {page.faq.map((item) => (
                 <details key={item.question}>

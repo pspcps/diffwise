@@ -6,11 +6,14 @@ import type { ViewMode } from "../../types";
 function HelpDialog({
   mode,
   onClose,
+  onGuide,
 }: {
   mode: ViewMode;
   onClose: () => void;
+  onGuide: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const restoreFocus = useRef(true);
   const tool = TOOLS.find((t) => t.id === mode)!;
   useEffect(() => {
     const node = ref.current;
@@ -18,7 +21,11 @@ function HelpDialog({
     node?.showModal();
     return () => {
       node?.close();
-      if (previous instanceof HTMLElement && previous.isConnected)
+      if (
+        restoreFocus.current &&
+        previous instanceof HTMLElement &&
+        previous.isConnected
+      )
         previous.focus();
     };
   }, []);
@@ -77,9 +84,12 @@ function HelpDialog({
         not your input.
       </p>
       <a
-        href="https://github.com/pspcps/diffwise#how-data-and-network-access-work"
-        target="_blank"
-        rel="noopener noreferrer"
+        href="#how-to-use"
+        onClick={() => {
+          // Following an in-page link must not restore focus to the toolbar.
+          restoreFocus.current = false;
+          onGuide();
+        }}
       >
         Read the tool guide <ArrowRight size={14} />
       </a>
@@ -93,6 +103,16 @@ export default function ToolHelp({ mode }: { mode: ViewMode }) {
     requestAnimationFrame(() => trigger.current?.focus());
   };
   const [open, setOpen] = useState(false);
+  const navigatingToGuide = useRef(false);
+  useEffect(() => {
+    if (!open && navigatingToGuide.current) {
+      navigatingToGuide.current = false;
+      // The target is inert while the native modal is open. Navigate after unmount.
+      const guide = document.getElementById("how-to-use");
+      guide?.focus({ preventScroll: true });
+      guide?.scrollIntoView({ block: "start" });
+    }
+  }, [open]);
   return (
     <>
       <button
@@ -104,7 +124,16 @@ export default function ToolHelp({ mode }: { mode: ViewMode }) {
       >
         <CircleHelp size={17} />
       </button>
-      {open && <HelpDialog mode={mode} onClose={close} />}
+      {open && (
+        <HelpDialog
+          mode={mode}
+          onClose={close}
+          onGuide={() => {
+            navigatingToGuide.current = true;
+            setOpen(false);
+          }}
+        />
+      )}
     </>
   );
 }

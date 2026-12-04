@@ -2,6 +2,7 @@ export default function SiteFooter() {
   return (
     <footer className="site-information-footer">
       <nav aria-label="Site information">
+        <a href="/guides/">Guides & examples</a>
         <a href="/about/">About</a>
         <a href="/contact/">Contact & support</a>
         <a href="/privacy/">Privacy</a>
