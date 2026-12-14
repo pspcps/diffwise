@@ -557,5 +557,34 @@
       }
     ],
     "related": ["api", "base64", "regex"]
+  },
+  {
+    "id": "age",
+    "path": "/tools/age-calculator/",
+    "name": "Age Calculator",
+    "title": "Age Calculator — Exact Years, Months & Days | PSDevTool",
+    "description": "Calculate exact chronological age in years, months, days, and seconds. Track birthday countdowns, compare two ages, and find milestone dates locally.",
+    "intro": "Calculate exact chronological age from a birth date or start date without manual calendar math. Inspect years, months, days, total weeks, next birthday countdowns, age differences between two dates, and upcoming milestones.",
+    "features": [
+      "Compute calendar-accurate years, months, days, weeks, hours, and seconds.",
+      "Track next birthday countdowns with optional February 29 leap-day rules.",
+      "Compare two birth dates side by side or find the exact date of a target age."
+    ],
+    "steps": [
+      "Enter a date of birth and an optional target date (defaulting to today).",
+      "Inspect your chronological breakdown, single-unit totals, and next birthday countdown.",
+      "Switch to Age Difference or Target Age Finder to compare two people or locate milestone dates."
+    ],
+    "faq": [
+      {
+        "question": "How are varying month lengths and leap years handled?",
+        "answer": "Calendar years and months advance from the birth day with end-of-month clamping, and remaining days are counted across exact calendar boundaries including leap years."
+      },
+      {
+        "question": "How does the calculator handle February 29 birthdays?",
+        "answer": "When a birth date falls on February 29, you can choose whether non-leap-year birthdays are observed on March 1 or February 28 while still seeing the next true leap birthday."
+      }
+    ],
+    "related": ["time", "measure", "distance"]
   }
 ]

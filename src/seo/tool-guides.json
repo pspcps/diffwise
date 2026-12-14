@@ -238,5 +238,17 @@
       "Longer custom content can span several pages. Choosing A4 does not guarantee a one-page resume.",
       "Local browser saving does not publish a custom resume URL or synchronize to another device. Download an available backup before clearing site data."
     ]
+  },
+  "age": {
+    "title": "Calculate chronological age across leap years and month-end dates",
+    "scenario": "Calendar age depends on the lengths of the specific months between two dates rather than dividing total days by 365. Enter both dates to inspect exact years, months and days alongside total elapsed days and upcoming milestones.",
+    "input": "Date of birth: 1995-05-20\nTarget date: 2026-12-13",
+    "output": "Age: 31 years, 6 months, 23 days\nTotal days: 11,530 days (1,647 weeks, 1 day)",
+    "explanation": "Calendar months advance from the 20th of each month until November 20, 2026, leaving 23 remaining days to December 13. Total days count exact UTC calendar days across all eight leap years in that span.",
+    "notes": [
+      "Without a birth time, elapsed hours and seconds assume midnight at the start of the birth date unless live local seconds are enabled.",
+      "Legal age rules for February 29 births vary by jurisdiction; toggle March 1 or February 28 depending on your local requirement.",
+      "Historical dates use the proleptic Gregorian calendar and do not model historical regional calendar transitions."
+    ]
   }
 }

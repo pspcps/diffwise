@@ -23,6 +23,7 @@ const VIEWS = {
   debug: lazy(() => import("../ErrorDebugger/ErrorDebuggerView")),
   distance: lazy(() => import("../GeoDistance/GeoDistanceView")),
   measure: lazy(() => import("../MeasureLab/MeasureLabView")),
+  age: lazy(() => import("../AgeCalculator/AgeCalculatorView")),
   pdf: lazy(() => import("../PdfStudio/PdfStudioView")),
 } satisfies Record<ViewMode, unknown>;
 

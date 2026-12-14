@@ -103,4 +103,8 @@ export const HASH_TO_MODE: Record<string, ViewMode> = {
   "#/lat-lon": "distance",
   "#/latlon": "distance",
   "#/haversine": "distance",
+  "#/age": "age",
+  "#/age-calculator": "age",
+  "#/birthday": "age",
+  "#/dob": "age",
 };

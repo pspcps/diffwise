@@ -43,9 +43,9 @@ export const HOME_PAGE: SearchPage = {
   name: "PSDevTool",
   title: "Free Online Developer Tools | PSDevTool",
   description:
-    "Compare code, format JSON, inspect APIs and logs, create diagrams, process files and convert units. Explore 20 browser-based tools in one workspace.",
+    "Compare code, format JSON, inspect APIs and logs, create diagrams, process files and convert units. Explore 21 browser-based tools in one workspace.",
   intro:
-    "PSDevTool brings 20 practical tools into one browser workspace. Compare versions, inspect structured data and network captures, transform files, or work with measurements and formulas.",
+    "PSDevTool brings 21 practical tools into one browser workspace. Compare versions, inspect structured data and network captures, transform files, or work with measurements and formulas.",
   features: [
     "Compare and format code, text and structured data.",
     "Inspect requests, network archives, tokens and stack traces.",

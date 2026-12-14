@@ -18,6 +18,7 @@ export type ViewMode =
   | "distance"
   | "pdf"
   | "measure"
+  | "age"
   | "resume";
 
 export interface FileEntry {

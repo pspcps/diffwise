@@ -26,6 +26,8 @@ export const TOOL_TIPS: Record<ViewMode, string> = {
     "Paste an error or stack trace and select the relevant format. Review the parsed frames and root-cause clues.",
   measure:
     "Choose a measurement category, enter a value, and drag the 3D scale. Geometry and Algebra show formulas and working results. Units convert within compatible dimensions.",
+  age:
+    "Enter a date of birth and target date to compute exact years, months, days, and upcoming milestones. Switch tabs to compare two dates or find a future milestone date.",
   distance:
     "Enter the latitude and longitude of both points. Check coordinate signs before comparing the calculated distances.",
   url: "Encode or decode a URL, or inspect its query parameters. Keep an eye on reserved characters when sharing links.",

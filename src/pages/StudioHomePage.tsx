@@ -110,7 +110,7 @@ export default function StudioHomePage({
         <section className="studio-hero">
           <div className="studio-hero-copy">
             <p className="studio-kicker">
-              20 USEFUL TOOLS. ONE THOUGHTFUL WORKSPACE.
+              21 USEFUL TOOLS. ONE THOUGHTFUL WORKSPACE.
             </p>
             <h1>
               A little less friction.
@@ -171,7 +171,7 @@ export default function StudioHomePage({
         </section>
         <section className="studio-principles" aria-label="Workspace features">
           <span>
-            <strong>20 tools</strong>Every tool stays available.
+            <strong>21 tools</strong>Every tool stays available.
           </span>
           <span>
             <strong>Your preferences</strong>Themes, favorites and recent tools.

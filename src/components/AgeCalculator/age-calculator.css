@@ -1,0 +1,423 @@
+.age-workspace {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--wb-canvas, #0f1412);
+  color: var(--wb-text, #e8eee9);
+}
+
+.age-content {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.age-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--wb-border, #34433b);
+  padding-bottom: 12px;
+}
+
+.age-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid var(--wb-border, #34433b);
+  background: var(--wb-panel, #171e1a);
+  color: var(--wb-muted, #b4c1b8);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.16s, color 0.16s, border-color 0.16s;
+}
+
+.age-tabs button:hover {
+  color: var(--wb-text, #e8eee9);
+  background: var(--wb-raised, #1d2721);
+}
+
+.age-tabs button[aria-current="page"] {
+  background: color-mix(in srgb, var(--user-accent, #c8edb6) 14%, var(--wb-panel, #171e1a));
+  border-color: color-mix(in srgb, var(--user-accent, #c8edb6) 45%, var(--wb-border, #34433b));
+  color: var(--user-accent, #c8edb6);
+}
+
+.age-surface {
+  background: var(--wb-panel, #171e1a);
+  border: 1px solid var(--wb-border, #34433b);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+.age-input-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.age-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.age-field label,
+.age-field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--wb-muted, #b4c1b8);
+}
+
+.age-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.age-input {
+  flex: 1;
+  min-width: 0;
+  background: #0d120f;
+  border: 1px solid var(--wb-border, #34433b);
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  color: var(--wb-text, #e8eee9);
+  font-variant-numeric: tabular-nums;
+}
+
+.age-btn-inline {
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--wb-border, #34433b);
+  background: var(--wb-raised, #1d2721);
+  color: var(--wb-text, #e8eee9);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.age-btn-inline:hover {
+  border-color: color-mix(in srgb, var(--user-accent, #c8edb6) 45%, var(--wb-border, #34433b));
+}
+
+.age-btn-inline[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--user-accent, #c8edb6) 14%, var(--wb-panel, #171e1a));
+  border-color: color-mix(in srgb, var(--user-accent, #c8edb6) 45%, var(--wb-border, #34433b));
+  color: var(--user-accent, #c8edb6);
+}
+
+.age-options-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--wb-border, #34433b);
+  font-size: 12px;
+  color: var(--wb-muted, #b4c1b8);
+}
+
+.age-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--wb-muted, #b4c1b8);
+}
+
+.age-checkbox input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--user-accent, #c8edb6);
+}
+
+.age-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.age-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--user-accent, #c8edb6);
+  margin-bottom: 8px;
+}
+
+.age-primary-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.age-unit-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.age-unit-pair strong {
+  font-size: clamp(32px, 4.2vw, 48px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -1px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--wb-text, #e8eee9);
+}
+
+.age-unit-pair span {
+  font-size: 15px;
+  color: var(--wb-muted, #b4c1b8);
+}
+
+.age-subline {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--wb-muted, #b4c1b8);
+  line-height: 1.6;
+}
+
+.age-countdown-panel {
+  border-left: 1px solid var(--wb-border, #34433b);
+  padding-left: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.age-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  background: #0d120f;
+  border: 1px solid var(--wb-border, #34433b);
+  overflow: hidden;
+}
+
+.age-progress-fill {
+  height: 100%;
+  background: var(--user-accent, #c8edb6);
+  transition: width 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.age-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.age-metric-cell {
+  background: var(--wb-panel, #171e1a);
+  border: 1px solid var(--wb-border, #34433b);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.age-metric-cell span {
+  font-size: 12px;
+  color: var(--wb-muted, #b4c1b8);
+}
+
+.age-metric-cell strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--wb-text, #e8eee9);
+  overflow-wrap: anywhere;
+}
+
+.age-metric-cell small {
+  font-size: 11px;
+  color: var(--wb-subtle, #8fa397);
+}
+
+.age-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.age-section-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--wb-text, #e8eee9);
+  margin: 0;
+}
+
+.age-filter-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: #0d120f;
+  border: 1px solid var(--wb-border, #34433b);
+}
+
+.age-filter-bar button {
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--wb-muted, #b4c1b8);
+  white-space: nowrap;
+  min-height: 30px !important;
+}
+
+.age-filter-bar button[aria-pressed="true"] {
+  background: var(--wb-raised, #1d2721);
+  color: var(--user-accent, #c8edb6);
+}
+
+.age-table-wrap {
+  overflow-x: auto;
+}
+
+.age-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.age-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--wb-subtle, #8fa397);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--wb-border, #34433b);
+}
+
+.age-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--wb-border, #34433b) 65%, transparent);
+  color: var(--wb-text, #e8eee9);
+  font-variant-numeric: tabular-nums;
+}
+
+.age-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.age-table tr:hover td {
+  background: color-mix(in srgb, var(--wb-raised, #1d2721) 50%, transparent);
+}
+
+.age-table td.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.age-status-reached {
+  color: var(--user-accent, #c8edb6);
+  font-weight: 500;
+}
+
+.age-status-upcoming {
+  color: var(--wb-muted, #b4c1b8);
+}
+
+.age-facts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.age-fact-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--wb-border, #34433b) 55%, transparent);
+}
+
+.age-fact-item span {
+  font-size: 11px;
+  color: var(--wb-subtle, #8fa397);
+}
+
+.age-fact-item strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wb-text, #e8eee9);
+}
+
+.age-error-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid #f19aa6;
+  background: color-mix(in srgb, #f19aa6 10%, var(--wb-panel, #171e1a));
+  color: #f8d2d7;
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  .age-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .age-countdown-panel {
+    border-left: 0;
+    border-top: 1px solid var(--wb-border, #34433b);
+    padding-left: 0;
+    padding-top: 16px;
+  }
+  .age-metrics-grid,
+  .age-facts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .age-content {
+    padding: 12px;
+    gap: 14px;
+  }
+  .age-input-grid,
+  .age-metrics-grid,
+  .age-facts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .age-progress-fill,
+  .age-tabs button,
+  .age-btn-inline {
+    transition: none;
+  }
+}

@@ -85,7 +85,7 @@ export const SITE_INFORMATION: InformationPage[] = [
       {
         heading: "Built around everyday engineering work",
         paragraphs: [
-          "PSDevTool is an independent collection of 20 browser tools built by Prakash Choudhary. It brings text comparison, structured-data inspection, API debugging, document and image workflows, measurement calculators and resume templates into one workspace.",
+          "PSDevTool is an independent collection of 21 browser tools built by Prakash Choudhary. It brings text comparison, structured-data inspection, API debugging, document and image workflows, measurement calculators and resume templates into one workspace.",
           "The project is intended for the small tasks that interrupt development: comparing two payloads, finding a value inside JSON, inspecting a network capture or checking a coordinate calculation. The tools are free to access without a paid application subscription.",
         ],
         links: [

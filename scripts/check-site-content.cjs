@@ -7,7 +7,7 @@ for(const id of ['about','privacy','contact','terms']){const h=fs.readFileSync('
 for(const p of ['dist/404.html','dist/resume/modern/index.html'])assert.ok(!fs.readFileSync(p,'utf8').includes('pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'));
 assert.equal(fs.readFileSync('dist/ads.txt','utf8').trim(),'google.com, pub-4337594386208236, DIRECT, f08c47fec0942fa0');
 assert.equal(new Date(1700000000*1000).toISOString(),'2023-11-14T22:13:20.000Z');assert.equal(encodeURIComponent('hello world & a/b'),'hello%20world%20%26%20a%2Fb');assert.deepEqual([...('order-42 and order-105; order-x').matchAll(/order-(\d+)/g)].map(m=>m[1]),['42','105']);assert.equal(1600/900,800/450);assert.equal(4*3,12);assert.equal(2*(4+3),14);
-console.log('PASS all 20 worked guides, static content, information/footer links, AdSense script scope, ads.txt and numeric/encoding examples.');
+console.log('PASS all 21 worked guides, static content, information/footer links, AdSense script scope, ads.txt and numeric/encoding examples.');
 const ts=require('typescript');
 require.extensions['.ts']=(module,file)=>module._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText,file);
 const workflows=require('../src/seo/tool-workflows.json');

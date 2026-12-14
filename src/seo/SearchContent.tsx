@@ -72,7 +72,7 @@ export default function SearchContent({
       )}
       {page.id === "notfound" ? (
         <a className="search-return" href="/">
-          Browse all 20 tools →
+          Browse all 21 tools →
         </a>
       ) : (
         <>
@@ -118,7 +118,7 @@ export default function SearchContent({
             }
           >
             <h3>
-              {page.id === "home" ? "Explore all 20 tools" : "Related tools"}
+              {page.id === "home" ? "Explore all 21 tools" : "Related tools"}
             </h3>
             {(page.id === "home"
               ? [...TOOL_PAGES, RESUME_PAGE]

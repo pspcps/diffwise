@@ -19,6 +19,7 @@ import {
   Link2,
   Ruler,
   FileUser,
+  CalendarClock,
 } from "lucide-react";
 import type { ViewMode } from "../types";
 
@@ -184,6 +185,15 @@ export const TOOLS = [
     description: "Convert units in 3D. Explore geometry, algebra and formulas.",
     icon: Ruler,
     color: "#aacff0",
+  },
+  {
+    id: "age",
+    name: "Age Calculator",
+    category: "Calculate & convert",
+    description:
+      "Calculate exact chronological age, birthdays and date milestones.",
+    icon: CalendarClock,
+    color: "#c6b8f5",
   },
   {
     id: "url",

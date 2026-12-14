@@ -27,7 +27,7 @@ with sync_playwright() as p:
         page.route('**/*',route_request)
         page.goto(BASE+'/guides/',wait_until='domcontentloaded')
         page.get_by_role('heading',name='Tool Guides & Worked Examples',exact=True).wait_for()
-        assert page.locator('a[href$="#worked-example"]').count()==20
+        assert page.locator('a[href$="#worked-example"]').count()==21
         for path in ['/tools/json-formatter/','/tools/time-zone-converter/','/tools/api-client/']:
             print('Checking',width,path,flush=True)
             page.goto(BASE+path+'#practical-workflow',wait_until='domcontentloaded')
@@ -64,6 +64,6 @@ with sync_playwright() as p:
     assert page.locator('#practical-workflow').count()==1
     assert page.locator('#workflow-title').inner_text()
     page.goto(BASE+'/guides/',wait_until='domcontentloaded')
-    assert page.locator('a[href$="#worked-example"]').count()==20
+    assert page.locator('a[href$="#worked-example"]').count()==21
     print('PASS guides and compact tool shell without JavaScript')
     browser.close()
