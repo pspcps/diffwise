@@ -23,7 +23,7 @@ export const SITE_INFORMATION: InformationPage[] = [
       {
         heading: "Start with the task you are trying to complete",
         paragraphs: [
-          "Each guide sits on the same page as its tool. Follow an example, compare the expected result and return to the workspace when you are ready. The JSON, API and Time Zones guides also walk through common failure cases in detail.",
+          "Each guide sits on the same page as its tool. Follow a worked example, step through practical engineering workflows and troubleshooting tables, check authoritative specifications and return to the workspace when you are ready.",
           "Examples use synthetic data. Check inferred JSON repairs, token trust and conversion assumptions before relying on a result. These guides explain the implemented tools; they do not promise that every external API, browser or file format behaves identically.",
         ],
         links: [

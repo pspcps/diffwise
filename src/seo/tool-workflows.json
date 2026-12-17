@@ -1,4 +1,58 @@
 {
+  "text": {
+    "title": "Separate meaningful configuration edits from formatting noise",
+    "summary": "A raw text comparison catches every character change, including trailing spaces and line endings, while an overly permissive whitespace ignore option can mask Python indentation or YAML nesting changes.",
+    "sample": {
+      "title": "Comparing an environment configuration before release",
+      "input": "Original: retries: 2\n  timeout_ms: 1500\nModified: retries: 5\n    timeout_ms: 1500",
+      "output": "retries changed from 2 to 5.\ntimeout_ms kept its numeric value, but its indentation shifted by two spaces."
+    },
+    "steps": [
+      {
+        "heading": "1. Start with exact line-by-line comparison",
+        "text": "Paste the baseline snippet on the left and the candidate change on the right with whitespace sensitivity enabled first. Exact mode reveals subtle CRLF versus LF line-ending shifts, trailing spaces and accidental indentation edits before any normalization runs."
+      },
+      {
+        "heading": "2. Normalize only when comparing structured syntax",
+        "text": "When two JSON or SQL blocks differ mainly because one was minified and the other pretty-printed, format both sides consistently before comparing. Normalization exposes value modifications without mixing dozens of line-wrap insertions into the diff."
+      },
+      {
+        "heading": "3. Treat moved blocks cautiously",
+        "text": "Line-based diff algorithms highlight deletions followed by insertions when a function or key moves across a file. Inspect surrounding headers and block delimiters so a reordered key is not mistaken for a deleted feature."
+      },
+      {
+        "heading": "4. Audit deletions before copying a patch",
+        "text": "Review every removed line alongside its replacement, paying close attention to negated conditions, fallback defaults and numeric thresholds. A diff shows textual changes only and cannot check whether a new value satisfies production limits."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Every line highlights as changed in an otherwise small edit",
+        "reason": "One side uses Windows CRLF endings or tabs while the other uses Unix LF or spaces, or one side is single-line minified text.",
+        "action": "Inspect whitespace settings or format both structured payloads before reviewing the highlighted hunks."
+      },
+      {
+        "symptom": "A broken YAML hierarchy shows no diff",
+        "reason": "Ignore-whitespace mode hides leading-space changes that alter parent-child nesting in indentation-sensitive formats.",
+        "action": "Re-enable strict whitespace comparison whenever reviewing YAML, Python, Makefiles or Markdown lists."
+      },
+      {
+        "symptom": "Long files scroll sluggishly during comparison",
+        "reason": "Very large inputs increase token highlighting and diff matrix computation inside the browser tab.",
+        "action": "Extract the relevant section or configuration block before pasting instead of comparing multi-megabyte log archives."
+      }
+    ],
+    "references": [
+      {
+        "label": "GNU Diffutils: Unified Format and Hunk Context",
+        "href": "https://www.gnu.org/software/diffutils/manual/html_node/Unified-Format.html"
+      },
+      {
+        "label": "Myers Diff Algorithm Reference Paper",
+        "href": "http://www.xmailserver.org/diff2.pdf"
+      }
+    ]
+  },
   "json": {
     "title": "Inspect an API response with JSON encoded inside JSON",
     "summary": "A response can be valid JSON and still hide its useful data inside a string. This workflow separates decoding, syntax repair and formatting so you can inspect the result without quietly changing unrelated values.",
@@ -52,6 +106,496 @@
       {
         "label": "RFC 8259: JSON strings and escaping",
         "href": "https://www.rfc-editor.org/rfc/rfc8259#section-7"
+      }
+    ]
+  },
+  "file": {
+    "title": "Audit two local directory trees before deploying an artifact",
+    "summary": "Folder diffs expose missing environment files, stale build outputs and accidental config drift across release snapshots without uploading source directories to a remote server.",
+    "sample": {
+      "title": "Comparing a staged build folder with production config",
+      "input": "Left tree: app/config.json (2.1 KB), app/routes.ts (1.8 KB)\nRight tree: app/config.json (2.4 KB), app/routes.ts (1.8 KB), app/flags.json (0.4 KB)",
+      "output": "app/config.json: modified (open inline text diff)\napp/routes.ts: unchanged\napp/flags.json: added only in modified directory"
+    },
+    "steps": [
+      {
+        "heading": "1. Align the root folder depth on both sides",
+        "text": "Choose the equivalent root folder in each picker—for example, dist on both left and right rather than dist on one side and its parent directory on the other. Matching root depth prevents identical files from appearing as false deletions and additions."
+      },
+      {
+        "heading": "2. Scan added and removed files first",
+        "text": "New configuration files or deleted assets often explain startup failures faster than line edits inside existing code. Filter by status to isolate added or missing paths before opening individual text files."
+      },
+      {
+        "heading": "3. Drill down into modified text entries",
+        "text": "Select any modified text or configuration file to inspect its line-by-line diff. Pay attention to relative paths, feature-flag defaults and dependency lock changes."
+      },
+      {
+        "heading": "4. Handle binary and ignored build artifacts deliberately",
+        "text": "Compiled binaries, archives and images are compared by presence and metadata rather than source diffing. Verify checksums or version tags separately when shipping compiled assets."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Every file shows as added and removed",
+        "reason": "One side selected the parent directory while the other selected the inner release folder.",
+        "action": "Reselect the matching directory root on both panels so relative paths align."
+      },
+      {
+        "symptom": "Browser denies folder selection or shows an empty picker",
+        "reason": "Directory input relies on browser file-system selection permissions and can exclude hidden dot-directories on some systems.",
+        "action": "Confirm the browser directory prompt or stage the needed files in a non-hidden folder before selecting."
+      },
+      {
+        "symptom": "Large node_modules trees freeze the listing",
+        "reason": "Tens of thousands of dependency files exceed comfortable browser directory enumeration limits.",
+        "action": "Compare only the source, config or build output directories rather than dependency caches."
+      }
+    ],
+    "references": [
+      {
+        "label": "MDN: HTMLInputElement webkitdirectory",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLInputElement/webkitdirectory"
+      },
+      {
+        "label": "MDN: File API Specification",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/API/File_API"
+      }
+    ]
+  },
+  "api": {
+    "title": "Find the boundary that failed in a browser API request",
+    "summary": "API Desk can inspect a response that the browser is allowed to read. It cannot override the destination’s CORS policy. Follow the request from browser to server before changing authentication, payload formatting or proxy settings.",
+    "sample": {
+      "title": "Illustrative preflight for a JSON request",
+      "input": "OPTIONS /orders\nOrigin: https://psdevtool.online\nAccess-Control-Request-Method: POST\nAccess-Control-Request-Headers: authorization, content-type",
+      "output": "The server must permit the origin, method and requested headers.\nA successful preflight allows the POST to proceed; it does not establish that the POST will be authorized or succeed."
+    },
+    "steps": [
+      {
+        "heading": "1. Start with an endpoint you are allowed to test",
+        "text": "Record the method, URL and expected response. Use a public read-only endpoint or your own test service first. Never repeat a payment, deletion or production write merely to compare results; use a sandbox and an idempotency mechanism when the API supports one."
+      },
+      {
+        "heading": "2. Separate a readable HTTP response from a network failure",
+        "text": "If API Desk displays an HTTP status and response body, inspect that application response. A 401 often points to missing or invalid authentication, while a 403 can reflect authorization or another server policy. A generic fetch failure is different: check the browser console and Network panel for DNS, TLS, mixed-content, CORS or connectivity errors before guessing the cause."
+      },
+      {
+        "heading": "3. Inspect the preflight when custom headers are involved",
+        "text": "A cross-origin POST using application/json or an Authorization header normally needs an OPTIONS preflight. The destination must allow the requesting origin, method and header names. An allowed preflight is followed by the actual request; that response still needs the appropriate CORS headers. A service accepting a curl request does not establish that it permits a browser origin."
+      },
+      {
+        "heading": "4. Fix the service policy where you control it",
+        "text": "Add the intended origin and supported methods/headers to the test service’s CORS configuration. Do not add Access-Control-Allow-Origin as a request header in API Desk; it is a response permission set by the server. With credentialed cross-origin requests, a wildcard origin is not a replacement for the specific allowed origin and appropriate credentials policy."
+      },
+      {
+        "heading": "5. Use a proxy only after reviewing the data path",
+        "text": "The optional proxy sends the URL, headers and body through another provider. That can change what the browser can read, but it does not grant authorization to an API or make a failing endpoint healthy. Use dummy tokens when exploring it and review the provider’s privacy policy. Remove secrets from locally saved history, copied curl commands and exported collections before sharing them."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "curl succeeds, but API Desk reports a network error",
+        "reason": "The clients have different browser-origin restrictions, network paths or credentials.",
+        "action": "Inspect the browser console and OPTIONS request. Compare URL, method and headers, then check the service’s CORS response headers."
+      },
+      {
+        "symptom": "OPTIONS succeeds but POST returns 401",
+        "reason": "Permission for the browser to send a request is separate from application authentication.",
+        "action": "Check the test token, scheme, expiry and audience against the service. Do not treat a successful preflight as a successful business operation."
+      },
+      {
+        "symptom": "mode: no-cors appears to fix the request in a code snippet",
+        "reason": "A no-cors response is opaque to JavaScript and restricts the request.",
+        "action": "Use a correctly configured service or a reviewed proxy when you need a readable response. An opaque response cannot be inspected like normal JSON."
+      }
+    ],
+    "references": [
+      {
+        "label": "MDN: Cross-Origin Resource Sharing",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+      },
+      {
+        "label": "Fetch Standard: CORS protocol",
+        "href": "https://fetch.spec.whatwg.org/#http-cors-protocol"
+      }
+    ]
+  },
+  "har": {
+    "title": "Isolate slow endpoints and failing API calls inside a HAR capture",
+    "summary": "A browser network recording includes images, fonts and analytics alongside the failing call. Narrowing by status code, MIME type and waterfall timing isolates whether latency came from DNS, TLS, server wait time (TTFB) or response download.",
+    "sample": {
+      "title": "Interpreting waterfall breakdown on a slow API call",
+      "input": "POST /api/checkout → 504 (blocked: 4 ms, dns: 0 ms, connect: 18 ms, wait: 10012 ms, receive: 2 ms)",
+      "output": "Total: 10,036 ms.\nTime spent waiting for server processing (TTFB): 10,012 ms (99.8%)."
+    },
+    "steps": [
+      {
+        "heading": "1. Filter out static assets and unrelated hosts",
+        "text": "Load the exported .har file and filter by status 4xx/5xx or XHR/Fetch resource types first. Clearing static stylesheet and image noise exposes the sequence of API calls leading up to the error."
+      },
+      {
+        "heading": "2. Separate connection setup from server wait time",
+        "text": "Inspect the waterfall timings for blocked, DNS, connect, TLS and wait (TTFB). High wait time indicates backend processing or database latency, whereas long blocked times often mean browser connection-pool queuing."
+      },
+      {
+        "heading": "3. Cross-check request headers and payload size",
+        "text": "Inspect the Authorization scheme, Content-Type header and serialized payload of the failing request. Compare them against an earlier passing call inside the same capture to spot missing headers or malformed parameters."
+      },
+      {
+        "heading": "4. Sanitize secrets before sharing an archive",
+        "text": "HAR captures routinely preserve Cookie, Authorization and Set-Cookie headers as well as user tokens in query strings. Strip sensitive fields or reproduce with synthetic credentials before attaching the file to an issue."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Response body tab is empty for several requests",
+        "reason": "The browser either exported the archive without content bodies or truncated large binary/streamed responses.",
+        "action": "Re-export from Chrome or Firefox DevTools using Save all as HAR with content when payload inspection is required."
+      },
+      {
+        "symptom": "All entries show status 0 or failed",
+        "reason": "Requests were aborted by navigation, blocked by CORS preflight or intercepted by an offline browser extension.",
+        "action": "Check the browser console error alongside the timestamp of the status-0 entry to identify whether CORS or network drop occurred."
+      },
+      {
+        "symptom": "Waterfall durations exceed wall-clock perception",
+        "reason": "Parallel connections overlap in time; summing individual entry durations produces a larger number than total page load time.",
+        "action": "Read the earliest request start to the latest request end rather than adding individual request lengths together."
+      }
+    ],
+    "references": [
+      {
+        "label": "W3C Web Performance: HAR 1.2 Specification",
+        "href": "https://w3c.github.io/web-performance/specs/HAR/Overview.html"
+      },
+      {
+        "label": "MDN: Network Monitor Performance Timings",
+        "href": "https://developer.mozilla.org/en-US/docs/Tools/Network_Monitor/request_details"
+      }
+    ]
+  },
+  "jwt": {
+    "title": "Audit JWT header, standard claims and HS256 signatures safely",
+    "summary": "JSON Web Tokens encode claims in Base64URL so any client can read them. Debugging authorization issues requires checking exp/nbf clock boundaries, issuer/audience strings and signature verification separately.",
+    "sample": {
+      "title": "Inspecting standard time claims and signature algorithm",
+      "input": "Header: {\"alg\":\"HS256\",\"typ\":\"JWT\"}\nPayload: {\"sub\":\"user_42\",\"iss\":\"auth.example\",\"iat\":1700000000,\"exp\":1700003600}",
+      "output": "Algorithm: HS256\nValid window: 2023-11-14T22:13:20Z to 2023-11-14T23:13:20Z (3600s lifetime)"
+    },
+    "steps": [
+      {
+        "heading": "1. Verify the three dot-separated Base64URL segments",
+        "text": "A compact JWS has header.payload.signature. If a segment count differs or contains JWE five-part encryption headers, inspect why an encrypted or truncated token was supplied instead of a signed JWS."
+      },
+      {
+        "heading": "2. Inspect registered claims against UTC",
+        "text": "Check exp (expiration), nbf (not before) and iat (issued at) values in Unix seconds. Remember that even a few minutes of server-client clock skew can cause an apparently fresh token to fail verification."
+      },
+      {
+        "heading": "3. Confirm the algorithm and avoid alg=none confusion",
+        "text": "Inspect the header alg field before testing a secret. If the token uses RS256, ES256 or EdDSA, an HS256 shared secret check does not apply and the debugger explicitly keeps the signature unverified."
+      },
+      {
+        "heading": "4. Test HS256 only with non-production secrets",
+        "text": "Enter your local test HMAC secret to check whether header and payload bytes match the trailing signature. Never paste live production signing secrets or real user access tokens into shared screens or bug reports."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Token decodes cleanly, yet the API rejects it with 401",
+        "reason": "Decoding only Base64URL-parses JSON; the signature key, iss, aud, scope or clock skew may fail backend validation.",
+        "action": "Compare iss, aud and exp UTC timestamps against the receiving service’s expected configuration."
+      },
+      {
+        "symptom": "Signature shows unsupported algorithm",
+        "reason": "Asymmetric algorithms (RS256, PS256, ES256) require a public JWKS key rather than a symmetric HMAC secret.",
+        "action": "Verify asymmetric tokens against your identity provider’s JWKS endpoint using a dedicated backend verifier."
+      },
+      {
+        "symptom": "Malformed token error on paste",
+        "reason": "The copied string often still includes a leading Bearer prefix, surrounding quotes or truncated signature characters.",
+        "action": "Remove Bearer and trailing whitespace so only the three Base64URL segments remain."
+      }
+    ],
+    "references": [
+      {
+        "label": "RFC 7519: JSON Web Token (JWT)",
+        "href": "https://www.rfc-editor.org/rfc/rfc7519"
+      },
+      {
+        "label": "RFC 7515: JSON Web Signature (JWS)",
+        "href": "https://www.rfc-editor.org/rfc/rfc7515"
+      }
+    ]
+  },
+  "uuid": {
+    "title": "Select between random UUID v4, time-ordered UUID v7 and compact ULIDs",
+    "summary": "Database primary keys, distributed event IDs and URL slugs have different index locality, sorting and entropy requirements. Picking the right identifier format avoids B-tree index fragmentation and accidental information leaks.",
+    "sample": {
+      "title": "Comparing structural properties across generated IDs",
+      "input": "Format: UUID v7 vs UUID v4 vs ULID (batch size: 3)",
+      "output": "UUID v7: 48-bit millisecond timestamp prefix + random bits (monotonic index friendly)\nUUID v4: 122 random bits (non-sequential)\nULID: 26-char Crockford Base32 time-ordered string"
+    },
+    "steps": [
+      {
+        "heading": "1. Decide whether chronological index ordering matters",
+        "text": "If rows insert into a clustered B-tree primary key (such as PostgreSQL UUID or MySQL InnoDB), time-prefixed identifiers like UUID v7 or ULID append near the end of the index instead of scattering random page writes like UUID v4."
+      },
+      {
+        "heading": "2. Check column storage and alphabet constraints",
+        "text": "Verify whether the destination expects a native 128-bit UUID string (36 hyphenated hex characters) or accepts URL-safe 26-character Base32 ULIDs or 21-character NanoIDs."
+      },
+      {
+        "heading": "3. Treat timestamp-bearing IDs as public metadata",
+        "text": "UUID v7, ULID and Snowflake-style IDs embed creation timestamps and sequence bits. Do not rely on them where creation time or insertion rate must remain confidential."
+      },
+      {
+        "heading": "4. Keep uniqueness enforcement in the data store",
+        "text": "Client-generated IDs reduce collision probability through Web Crypto entropy, but distributed systems must still enforce unique constraints on the authoritative database."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Database rejects a generated ULID or NanoID",
+        "reason": "The target column uses a strict 16-byte/36-char UUID type that expects standard 8-4-4-4-12 hexadecimal formatting.",
+        "action": "Switch the generator mode to UUID v4 or UUID v7 when targeting native database UUID columns."
+      },
+      {
+        "symptom": "Generated UUID v7 values show identical timestamps in a batch",
+        "reason": "Generating thousands of IDs within the same millisecond shares the 48-bit millisecond prefix while randomizing lower bits.",
+        "action": "Enable database unique constraints and rely on the randomized/monotonic counter suffix rather than timestamp uniqueness alone."
+      },
+      {
+        "symptom": "An ID is exposed in a password-reset URL",
+        "reason": "Standard identifiers are not cryptographic bearer secrets when predictable timestamps or node IDs are present.",
+        "action": "Use high-entropy cryptographic tokens (CSPRNG) hashed server-side for reset links and API keys."
+      }
+    ],
+    "references": [
+      {
+        "label": "RFC 9562: Universally Unique IDentifiers (UUIDv4, UUIDv7)",
+        "href": "https://www.rfc-editor.org/rfc/rfc9562"
+      },
+      {
+        "label": "MDN: Crypto.randomUUID() Web Crypto API",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/API/Crypto/randomUUID"
+      }
+    ]
+  },
+  "architecture": {
+    "title": "Model service boundaries, queue backpressure and database relationships clearly",
+    "summary": "System diagrams clarify ownership, asynchronous boundaries and failure modes during design reviews when kept small and explicit about protocols, storage and error paths.",
+    "sample": {
+      "title": "Modeling an asynchronous webhook ingestion pipeline",
+      "input": "flowchart LR\n  Client[Webhook Sender] --> Edge[API Gateway]\n  Edge -->|202 Accepted| Queue[(Kafka / SQS)]\n  Queue --> Worker[Consumer Worker]\n  Worker --> DB[(PostgreSQL)]",
+      "output": "Diagram separates fast synchronous acknowledgment (Edge → Queue) from downstream database persistence (Worker → DB)."
+    },
+    "steps": [
+      {
+        "heading": "1. Define one question the diagram must answer",
+        "text": "Start by choosing whether you are explaining request control flow (Mermaid flowchart or sequence), scaling bottlenecks (System Simulator) or table foreign keys (Database ERD). Mixing all three into one canvas makes diagrams unreadable."
+      },
+      {
+        "heading": "2. Distinguish synchronous calls from queued edges",
+        "text": "Label HTTP/gRPC synchronous hops separately from async message queues. Explicitly mark where a 202 Accepted response returns to callers so reviewers can spot idempotency and dead-letter requirements."
+      },
+      {
+        "heading": "3. Test throughput and failure scenarios in the simulator",
+        "text": "Use the local simulator to explore how higher request arrival rates or slow downstream databases build queue depth. Treat modeled numbers as educational sensitivity checks, not production benchmarks."
+      },
+      {
+        "heading": "4. Export vector SVG alongside plain Mermaid source",
+        "text": "Keep the text source in version control (README or ADR markdown) so future edits produce clean diffs, and export SVG or PNG when embedding into slides."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Mermaid preview reports a syntax error on node labels",
+        "reason": "Unquoted parentheses, colons or brackets inside node labels collide with Mermaid shape syntax.",
+        "action": "Wrap labels containing punctuation in double quotes, such as A[\"Service (v2)\"]."
+      },
+      {
+        "symptom": "Arrows cross unpredictably in complex graphs",
+        "reason": "Too many nodes share one flat container without subgraphs or direction grouping.",
+        "action": "Group related services inside subgraph blocks or split high-level architecture from low-level database ERDs."
+      },
+      {
+        "symptom": "Simulator metrics differ from production APM graphs",
+        "reason": "The simulator uses simplified deterministic latency and queue formulas rather than live telemetry.",
+        "action": "Validate real capacity limits using load tests and production observability traces."
+      }
+    ],
+    "references": [
+      {
+        "label": "Mermaid Official Flowchart & Sequence Syntax",
+        "href": "https://mermaid.js.org/syntax/flowchart.html"
+      },
+      {
+        "label": "C4 Model for Visualising Software Architecture",
+        "href": "https://c4model.com/"
+      }
+    ]
+  },
+  "regex": {
+    "title": "Build safe regular expressions with anchors, non-greedy groups and edge tests",
+    "summary": "A pattern that passes one happy-path string often over-matches delimiters or suffers catastrophic backtracking on malformed inputs. Testing positive, negative and partial strings side by side prevents silent bugs.",
+    "sample": {
+      "title": "Extracting key=value pairs without consuming across delimiters",
+      "input": "Pattern: ([a-z_]+)=([^;\\s]+)\nFlags: g\nText: env=prod; region=us-east-1; invalid=",
+      "output": "Match 1: env=prod (group 1: env, group 2: prod)\nMatch 2: region=us-east-1 (group 1: region, group 2: us-east-1)\ninvalid= does not match because value requires at least one character."
+    },
+    "steps": [
+      {
+        "heading": "1. Write explicit negative and boundary test lines",
+        "text": "Put at least two valid lines and two near-miss invalid lines in the test area. Checking what fails to match prevents loose dot-star quantifiers from swallowing adjacent fields."
+      },
+      {
+        "heading": "2. Prefer negated character classes over lazy dot-star",
+        "text": "Replace .*? before a delimiter with a negated class like [^;]+ whenever possible. Negated classes make the engine’s boundary explicit and dramatically reduce backtracking risk."
+      },
+      {
+        "heading": "3. Verify flags (g, i, m, s) individually",
+        "text": "Notice how global (g) collects every match while multiline (m) makes ^ and $ match line boundaries instead of only the start and end of the full input."
+      },
+      {
+        "heading": "4. Check cross-engine compatibility before copying",
+        "text": "This tester runs the browser’s ECMAScript regex engine. Lookbehind support, named groups and Unicode property escapes differ in PCRE, Python, Go (RE2) and POSIX grep."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Pattern matches across two separate tokens on the same line",
+        "reason": "Greedy quantifiers like .* or .+ consume as far right as possible before backtracking to the closing delimiter.",
+        "action": "Use a negated character class like [^\"\\n]+ or a non-greedy quantifier (*? / +?) bounded by anchors."
+      },
+      {
+        "symptom": "Regex stalls or triggers a backtracking warning",
+        "reason": "Nested quantifiers such as (a+)+ force exponential retries when an almost-matching input fails at the end.",
+        "action": "Flatten nested repetition or separate alternating prefixes so only one match path exists."
+      },
+      {
+        "symptom": "Matches work in Regex Lab but fail in Go or older SQL",
+        "reason": "Go’s RE2 engine omits lookaheads and backreferences to guarantee linear-time execution.",
+        "action": "Rewrite lookaround assertions into explicit capture groups or two-step string checks when targeting RE2."
+      }
+    ],
+    "references": [
+      {
+        "label": "MDN: Regular Expressions Guide",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_expressions"
+      },
+      {
+        "label": "OWASP: Regular Expression Denial of Service (ReDoS)",
+        "href": "https://owasp.org/www-community/attacks/Regular_expression_Denial_of_Service_-_ReDoS"
+      }
+    ]
+  },
+  "pdf": {
+    "title": "Combine, split and inspect multi-document PDFs without server uploads",
+    "summary": "Document assembly often breaks when page indices are confused with printed footer numbers, or when mixed landscape and portrait pages shift print scaling. Reviewing page order before exporting saves rework.",
+    "sample": {
+      "title": "Extracting a signed addendum and appending it to a contract",
+      "input": "Contract.pdf (8 pages) + Appendix.pdf (pages 2–3 only)",
+      "output": "Split Appendix.pdf pages 2–3 first → Merge Contract.pdf followed by extracted pages → 10-page output PDF."
+    },
+    "steps": [
+      {
+        "heading": "1. Verify 1-based physical page numbers",
+        "text": "Split and range extractions operate on physical document page positions (starting at page 1), not printed Roman numerals or internal table-of-contents numbering. Count cover pages when specifying ranges."
+      },
+      {
+        "heading": "2. Keep original backups before overwriting",
+        "text": "PDF re-serialization strips existing cryptographic signatures because modifying page objects changes the signed byte range. Always retain original signed documents separately."
+      },
+      {
+        "heading": "3. Check Word-to-PDF rendering before distribution",
+        "text": "Client-side DOCX rendering substitutes fonts that are not installed on the local operating system, which can alter line breaks and page count compared to desktop Microsoft Word."
+      },
+      {
+        "heading": "4. Audit the final file in a PDF reader",
+        "text": "Open the downloaded PDF and check the boundary pages between merged inputs, clickable hyperlinks and selectable text order."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Password-protected PDF fails to merge or split",
+        "reason": "Client-side PDF manipulation cannot rewrite encrypted object streams without decrypting the document first.",
+        "action": "Export an unencrypted copy from an authorized PDF viewer before merging or extracting pages."
+      },
+      {
+        "symptom": "Converted Word document wraps differently than expected",
+        "reason": "Proprietary Windows/Office fonts are substituted with web-safe system metrics inside the browser canvas.",
+        "action": "For pixel-exact legal filings, export to PDF from the authoring application directly and use PDF Studio for merging or splitting."
+      },
+      {
+        "symptom": "Output file size grows unexpectedly after image-to-PDF",
+        "reason": "Embedding full-resolution camera PNG/JPEG bitmaps without resizing stores raw multi-megabyte dimensions per page.",
+        "action": "Resize high-resolution scans in Image Studio before bundling them into a multi-page PDF."
+      }
+    ],
+    "references": [
+      {
+        "label": "ISO 32000-2: PDF Document Standard Overview",
+        "href": "https://pdfa.org/resource/iso-32000-2/"
+      },
+      {
+        "label": "MDN: Canvas & Blob Client File Processing",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/API/Blob"
+      }
+    ]
+  },
+  "image_studio": {
+    "title": "Pick WebP, JPEG or PNG and right-size pixel dimensions for web performance",
+    "summary": "Sending a 4000px camera image into a 600px layout wastes bandwidth even at aggressive compression. Resizing pixel dimensions first and then picking an alpha-aware format yields sharper, smaller files.",
+    "sample": {
+      "title": "Preparing a hero screenshot for a web guide",
+      "input": "Source: 2880 × 1800 PNG (2.4 MB)\nTarget: 1440 px wide (aspect locked), export WebP @ 82% quality",
+      "output": "Output: 1440 × 900 WebP (~110 KB, 95% smaller byte payload with crisp UI text)"
+    },
+    "steps": [
+      {
+        "heading": "1. Crop to the intended aspect ratio first",
+        "text": "Choose 16:9, 4:3, 1:1 or freeform crop before scaling dimensions so critical UI labels or subjects are framed cleanly without stretching."
+      },
+      {
+        "heading": "2. Resize dimensions to at most 2× display width",
+        "text": "Lock the aspect ratio and scale down to 1× or 2× (HiDPI) of the container’s CSS width. Scaling dimensions cuts pixel count quadratically before compression even runs."
+      },
+      {
+        "heading": "3. Match format to content and transparency needs",
+        "text": "Use PNG or lossless WebP for UI screenshots with sharp text or alpha transparency, and JPEG or lossy WebP for photographs. Avoid exporting transparent logos to JPEG, which fills transparency with solid black or white."
+      },
+      {
+        "heading": "4. Compare side-by-side preview size before saving",
+        "text": "Adjust quality sliders around 75–85% and inspect diagonal edges and gradients in the preview before downloading."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Transparent PNG background turns black after export",
+        "reason": "JPEG does not support an alpha channel, so transparent pixels flatten onto an opaque matte color.",
+        "action": "Select PNG or WebP output whenever the source graphic requires transparency."
+      },
+      {
+        "symptom": "Re-saving an image at 90% makes the file larger than the original",
+        "reason": "Decoding a compressed JPEG/WebP and re-encoding at higher quality or as PNG expands byte size without restoring lost detail.",
+        "action": "Always start from the highest-quality original file and avoid converting lossy photos into uncompressed PNG."
+      },
+      {
+        "symptom": "Upscaling a small icon looks blurry",
+        "reason": "Canvas bitmap interpolation cannot invent sharp detail beyond the original pixel grid.",
+        "action": "Keep export dimensions equal to or smaller than the original raster image, or export vector artwork as SVG."
+      }
+    ],
+    "references": [
+      {
+        "label": "web.dev: Choose the Right Image Format",
+        "href": "https://web.dev/articles/choose-the-right-image-format"
+      },
+      {
+        "label": "MDN: Image File Type and Format Guide",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types"
       }
     ]
   },
@@ -113,61 +657,435 @@
       }
     ]
   },
-  "api": {
-    "title": "Find the boundary that failed in a browser API request",
-    "summary": "API Desk can inspect a response that the browser is allowed to read. It cannot override the destination’s CORS policy. Follow the request from browser to server before changing authentication, payload formatting or proxy settings.",
+  "base64": {
+    "title": "Decide when data URLs help and when Base64 overhead hurts",
+    "summary": "Base64 turns binary bytes into ASCII text with roughly 33% payload inflation. That makes it ideal for tiny inline favicons or email templates, while hurting cacheability and parse speed for multi-kilobyte hero assets.",
     "sample": {
-      "title": "Illustrative preflight for a JSON request",
-      "input": "OPTIONS /orders\nOrigin: https://psdevtool.online\nAccess-Control-Request-Method: POST\nAccess-Control-Request-Headers: authorization, content-type",
-      "output": "The server must permit the origin, method and requested headers.\nA successful preflight allows the POST to proceed; it does not establish that the POST will be authorized or succeed."
+      "title": "Inspecting a decoded SVG/PNG data URL payload",
+      "input": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "output": "Media type: image/png\nRaw payload: 109 chars Base64 (~68 decoded binary bytes)"
     },
     "steps": [
       {
-        "heading": "1. Start with an endpoint you are allowed to test",
-        "text": "Record the method, URL and expected response. Use a public read-only endpoint or your own test service first. Never repeat a payment, deletion or production write merely to compare results; use a sandbox and an idempotency mechanism when the API supports one."
+        "heading": "1. Verify the MIME prefix matches actual bytes",
+        "text": "When embedding inside HTML img tags or CSS background-image url(...), keep the data:<mime>;base64, header. Raw Base64 without the media-type prefix works in JSON fields expecting pure Base64 but will not render in browsers."
       },
       {
-        "heading": "2. Separate a readable HTTP response from a network failure",
-        "text": "If API Desk displays an HTTP status and response body, inspect that application response. A 401 often points to missing or invalid authentication, while a 403 can reflect authorization or another server policy. A generic fetch failure is different: check the browser console and Network panel for DNS, TLS, mixed-content, CORS or connectivity errors before guessing the cause."
+        "heading": "2. Account for the 4:3 byte expansion",
+        "text": "Every 3 binary bytes expand into 4 ASCII Base64 characters plus optional padding (=). Keep embedded assets small (typically under a few kilobytes) so HTML and CSS bundles stay lightweight."
       },
       {
-        "heading": "3. Inspect the preflight when custom headers are involved",
-        "text": "A cross-origin POST using application/json or an Authorization header normally needs an OPTIONS preflight. The destination must allow the requesting origin, method and header names. An allowed preflight is followed by the actual request; that response still needs the appropriate CORS headers. A service accepting a curl request does not establish that it permits a browser origin."
+        "heading": "3. Preview decoded output before committing",
+        "text": "Paste suspected Base64 payloads into Decode mode to confirm the binary actually renders a readable PNG, JPEG, WebP or SVG instead of corrupted or truncated text."
       },
       {
-        "heading": "4. Fix the service policy where you control it",
-        "text": "Add the intended origin and supported methods/headers to the test service’s CORS configuration. Do not add Access-Control-Allow-Origin as a request header in API Desk; it is a response permission set by the server. With credentialed cross-origin requests, a wildcard origin is not a replacement for the specific allowed origin and appropriate credentials policy."
-      },
-      {
-        "heading": "5. Use a proxy only after reviewing the data path",
-        "text": "The optional proxy sends the URL, headers and body through another provider. That can change what the browser can read, but it does not grant authorization to an API or make a failing endpoint healthy. Use dummy tokens when exploring it and review the provider’s privacy policy. Remove secrets from locally saved history, copied curl commands and exported collections before sharing them."
+        "heading": "4. Never treat Base64 as obfuscation or security",
+        "text": "Any client can decode Base64 strings offline in microseconds. Strip sensitive EXIF metadata or private text from images before encoding them."
       }
     ],
     "troubleshooting": [
       {
-        "symptom": "curl succeeds, but API Desk reports a network error",
-        "reason": "The clients have different browser-origin restrictions, network paths or credentials.",
-        "action": "Inspect the browser console and OPTIONS request. Compare URL, method and headers, then check the service’s CORS response headers."
+        "symptom": "Broken image icon appears after pasting a data URL",
+        "reason": "Whitespace line breaks inside a URL attribute, a missing MIME prefix or mismatched image/jpeg versus image/png label breaks browser decoding.",
+        "action": "Remove newline breaks in single-line URI mode and confirm the prefix MIME type matches the source file."
       },
       {
-        "symptom": "OPTIONS succeeds but POST returns 401",
-        "reason": "Permission for the browser to send a request is separate from application authentication.",
-        "action": "Check the test token, scheme, expiry and audience against the service. Do not treat a successful preflight as a successful business operation."
+        "symptom": "Decoded Base64 throws an invalid character error",
+        "reason": "URL-safe Base64 uses - and _ instead of + and /, or the copy truncated trailing = padding characters.",
+        "action": "Check whether the source used base64url encoding and verify the full string was copied without ellipsis."
       },
       {
-        "symptom": "mode: no-cors appears to fix the request in a code snippet",
-        "reason": "A no-cors response is opaque to JavaScript and restricts the request.",
-        "action": "Use a correctly configured service or a reviewed proxy when you need a readable response. An opaque response cannot be inspected like normal JSON."
+        "symptom": "CSS file size balloons after inlining images",
+        "reason": "Large photos encoded as Base64 inline 133% of their binary size directly into render-blocking CSS.",
+        "action": "Serve large assets as separate compressed WebP/PNG files with HTTP caching instead of inline data URLs."
       }
     ],
     "references": [
       {
-        "label": "MDN: Cross-Origin Resource Sharing",
-        "href": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+        "label": "RFC 4648: The Base16, Base32, and Base64 Data Encodings",
+        "href": "https://www.rfc-editor.org/rfc/rfc4648"
       },
       {
-        "label": "Fetch Standard: CORS protocol",
-        "href": "https://fetch.spec.whatwg.org/#http-cors-protocol"
+        "label": "MDN: Data URLs Specification & Usage",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Schemes/data"
+      }
+    ]
+  },
+  "markup": {
+    "title": "Format SQL dialects, inspect XML trees and sandbox HTML previews cleanly",
+    "summary": "Dialects treat backticks, double quotes, dollar-quoting and placeholders differently. Selecting the right SQL dialect and previewing HTML inside an isolated frame keeps formatting accurate and safe.",
+    "sample": {
+      "title": "Formatting a parameterized PostgreSQL query cleanly",
+      "input": "select u.id,u.email,count(o.id) as total from users u left join orders o on o.user_id=u.id where u.created_at>=$1 group by u.id,u.email order by total desc;",
+      "output": "SELECT\n  u.id,\n  u.email,\n  COUNT(o.id) AS total\nFROM\n  users u\n  LEFT JOIN orders o ON o.user_id = u.id\nWHERE\n  u.created_at >= $1\nGROUP BY\n  u.id,\n  u.email\nORDER BY\n  total DESC;"
+    },
+    "steps": [
+      {
+        "heading": "1. Match the SQL dialect to your database engine",
+        "text": "Select PostgreSQL, MySQL, SQLite, Transact-SQL or standard SQL before formatting. Matching the dialect keeps parameter tokens ($1, @param, ?) and quoted identifiers intact."
+      },
+      {
+        "heading": "2. Inspect JOIN and WHERE predicates after re-indenting",
+        "text": "Formatted multi-line SQL makes missing join predicates, implicit cross joins and mismatched OR precedence jump out immediately during code review."
+      },
+      {
+        "heading": "3. Preserve mixed-content spacing in XML carefully",
+        "text": "Pretty-printing XML inserts newlines between sibling tags. Confirm downstream XML parsers ignore insignificant whitespace before saving formatted output over mixed-text elements."
+      },
+      {
+        "heading": "4. Treat HTML previews as isolated structural checks",
+        "text": "HTML previews run inside a sandboxed frame without your application’s external CSS sheets or authentication cookies. Test final interactive templates inside your actual staging build."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "SQL formatter errors on dialect-specific syntax",
+        "reason": "Features such as T-SQL brackets, PostgreSQL JSONB operators (->>) or PL/pgSQL blocks require selecting the matching dialect.",
+        "action": "Switch the SQL dialect selector to PostgreSQL, MySQL or T-SQL to match the query engine."
+      },
+      {
+        "symptom": "Formatted HTML snippet looks unstyled in preview",
+        "reason": "External stylesheets referenced by relative paths (/styles.css) are not hosted inside the standalone preview context.",
+        "action": "Inline minimal test styles in a style block when checking component structure in isolation."
+      },
+      {
+        "symptom": "XML parser rejects unescaped ampersands",
+        "reason": "Raw & characters inside XML text nodes or URLs violate strict XML well-formedness rules.",
+        "action": "Escape literal ampersands as &amp; or wrap script/text blocks inside CDATA sections."
+      }
+    ],
+    "references": [
+      {
+        "label": "W3C: Extensible Markup Language (XML) 1.0",
+        "href": "https://www.w3.org/TR/xml/"
+      },
+      {
+        "label": "PostgreSQL Documentation: Lexical Structure",
+        "href": "https://www.postgresql.org/docs/current/sql-syntax-lexical.html"
+      }
+    ]
+  },
+  "case": {
+    "title": "Normalize identifiers across JSON APIs, SQL schemas and TypeScript models",
+    "summary": "Converting naming conventions consistently bridges snake_case database columns, camelCase JavaScript payloads and CONSTANT_CASE environment variables without dropping word boundaries on acronyms.",
+    "sample": {
+      "title": "Mapping an API payload field across application layers",
+      "input": "Source label: httpStatusCode / oauth2_access_token",
+      "output": "camelCase: httpStatusCode | oauth2AccessToken\nsnake_case: http_status_code | oauth2_access_token\nCONSTANT_CASE: HTTP_STATUS_CODE | OAUTH2_ACCESS_TOKEN\nkebab-case: http-status-code | oauth2-access-token"
+    },
+    "steps": [
+      {
+        "heading": "1. Check how numbers and acronyms split",
+        "text": "Review terms like oauth2, v2Api or XMLHttpRequest after conversion. Decide in advance whether digits stay attached to the preceding word (oauth2_token) or start a new segment (oauth_2_token)."
+      },
+      {
+        "heading": "2. Batch-convert multiline key lists together",
+        "text": "Paste newline-separated field lists to keep casing transformations uniform across every column in a DTO, migration or OpenAPI schema."
+      },
+      {
+        "heading": "3. Distinguish identifier casing from prose title case",
+        "text": "Programming formats strip punctuation and join tokens with underscores or hyphens, whereas Sentence case and Title Case preserve spaces for UI headings and documentation."
+      },
+      {
+        "heading": "4. Keep breaking API contract keys unchanged",
+        "text": "Converting JSON keys alters what serializers expect on the wire. Only rename external keys alongside an explicit API version or mapping layer."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Acronyms like HTTP or ID split into individual letters",
+        "reason": "Naive camelCase splitters break on every consecutive uppercase character.",
+        "action": "Inspect acronym output carefully and normalize consecutive capitals such as userID to userId before batch conversion."
+      },
+      {
+        "symptom": "Environment keys lose double-underscore nesting",
+        "reason": "Case converters collapse repeated underscores (Secret__ApiKey) into a single word boundary.",
+        "action": "Use JSON Studio’s ENV mode instead when double underscores encode nested object structure."
+      },
+      {
+        "symptom": "Copied symbol breaks references in source files",
+        "reason": "Text transformation updates only the pasted string, not AST imports or callers across files.",
+        "action": "Use your IDE’s semantic rename symbol action after checking the target spelling here."
+      }
+    ],
+    "references": [
+      {
+        "label": "Unicode Standard Annex #29: Text Segmentation",
+        "href": "https://unicode.org/reports/tr29/"
+      },
+      {
+        "label": "Google JSON Style Guide: Property Naming",
+        "href": "https://google.github.io/styleguide/jsoncstyleguide.xml?showone=Property_Name_Format#Property_Name_Format"
+      }
+    ]
+  },
+  "debug": {
+    "title": "Isolate the failing application frame across multi-runtime stack traces",
+    "summary": "Production traces mix framework middleware, async promises and inner exceptions. Separating detected runtime facts from framework wrappers helps pinpoint the first authored method where state diverged.",
+    "sample": {
+      "title": "Correlating an inner database error inside a Node.js handler",
+      "input": "Error: Order lookup failed\n    at getOrder (/app/src/orders/service.ts:44:15)\n    at processTicksAndRejections (node:internal/process/task_queues:95:5)\nCaused by: Error: ECONNREFUSED 127.0.0.1:5432",
+      "output": "Runtime: Node.js / TypeScript\nTop authored frame: getOrder (orders/service.ts:44)\nRoot cause chain: inner ECONNREFUSED points to unreachable PostgreSQL port 5432."
+    },
+    "steps": [
+      {
+        "heading": "1. Paste the complete raw exception including Caused by blocks",
+        "text": "Include header timestamps, request/trace IDs and trailing inner exceptions. Outer error wrappers often throw generic controller messages while the nested Caused by or AggregateException holds the real reason."
+      },
+      {
+        "heading": "2. Separate application frames from runtime/framework noise",
+        "text": "In the Call Stack Explorer, distinguish frames belonging to your own modules from standard library or framework internals (such as node:internal, java.lang.reflect or System.Runtime)."
+      },
+      {
+        "heading": "3. Correlate multi-line logs by trace or request ID",
+        "text": "Paste adjacent log lines from the same incident to inspect timeline ordering and group duplicate stack signatures into distinct exception buckets."
+      },
+      {
+        "heading": "4. Treat deterministic checks as investigative leads",
+        "text": "Rule-based diagnostics highlight likely checks (null dereference, timeout, connection refusal or auth error) without calling any external AI. Always confirm against source maps and actual code."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Line numbers point to bundle.js:1:48291 instead of source files",
+        "reason": "Production builds minified JavaScript or stripped debug symbols without applying source maps.",
+        "action": "Resolve the frame coordinates against your build’s .map source map or PDB/DWARF symbols before opening source code."
+      },
+      {
+        "symptom": "Async callers are missing from the call flow",
+        "reason": "JavaScript, C# and Java thread-pool boundaries can drop pre-await stack frames unless async stack traces are captured.",
+        "action": "Filter logs by requestId or correlationId to reconstruct upstream callers across async boundaries."
+      },
+      {
+        "symptom": "Mixed JSON and plain-text logs fall back to generic parsing",
+        "reason": "Interleaved unstructured console output around JSON log lines hides uniform runtime signatures.",
+        "action": "Isolate one exception block or select the language filter explicitly to compare frames."
+      }
+    ],
+    "references": [
+      {
+        "label": "W3C Trace Context Specification",
+        "href": "https://www.w3.org/TR/trace-context/"
+      },
+      {
+        "label": "MDN: Error.prototype.stack and Cause",
+        "href": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error/cause"
+      }
+    ]
+  },
+  "distance": {
+    "title": "Compare spherical great-circle distance, WGS-84 geodesic accuracy and road routes",
+    "summary": "Haversine treats Earth as a sphere, Vincenty models Earth’s flattened ellipsoid within millimeters, and road routing depends on one-way streets and bridges. Picking the right model prevents geofence and ETA mismatches.",
+    "sample": {
+      "title": "Measuring distance and initial bearing between two hubs",
+      "input": "Point A: 37.7749, -122.4194 (San Francisco)\nPoint B: 34.0522, -118.2437 (Los Angeles)",
+      "output": "Great-circle / Geodesic: ~559.1 km (347.4 mi)\nInitial bearing: 136.5° (SE)\nDriving route (when requested): longer due to highway geometry."
+    },
+    "steps": [
+      {
+        "heading": "1. Verify Latitude, Longitude order (DD vs DMS)",
+        "text": "Geographic coordinates list Latitude (−90° to +90°) before Longitude (−180° to +180°). Notice that GeoJSON and some routing APIs swap these to [lng, lat]—verify axis order if your pin lands in an ocean."
+      },
+      {
+        "heading": "2. Choose spherical vs geodesic precision for your tolerance",
+        "text": "Great-circle Haversine arithmetic is fast and accurate within ~0.3% globally, while Vincenty ellipsoidal calculations account for Earth’s polar flattening when high-precision surveying tolerances matter."
+      },
+      {
+        "heading": "3. Compare direct line against optional OSRM road distance",
+        "text": "For points within 500 km, request the optional driving route to see how rivers, mountains and highway interchanges multiply straight-line distance by 1.2× to 2×."
+      },
+      {
+        "heading": "4. Use Batch Pairs for multi-stop or geofence checks",
+        "text": "Paste multiple coordinate pairs or set a geofence radius to evaluate fleet containment rules without querying external map APIs for direct math."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Pin lands in Antarctica or across the globe from expected city",
+        "reason": "Latitude and longitude were swapped, or a western/southern hemisphere minus sign was omitted.",
+        "action": "Check that North/East are positive and South/West are negative, with latitude first in range [-90, 90]."
+      },
+      {
+        "symptom": "Driving route returns unavailable while direct distance works",
+        "reason": "Points sit over 500 km apart, lie in open ocean/unmapped islands, or the public OSRM demo server is rate-limited.",
+        "action": "Move pins onto mapped roads within 500 km or rely on local Haversine/Vincenty direct calculations."
+      },
+      {
+        "symptom": "Midpoint coordinate sits off the flat Mercator straight line",
+        "reason": "Web Mercator maps stretch high-latitude east-west shapes; shortest great-circle arcs curve visibly toward the poles.",
+        "action": "Follow the curved geodesic polyline rendered on the map—it represents the true shortest surface path."
+      }
+    ],
+    "references": [
+      {
+        "label": "RFC 5870: Geographic Locations (WGS-84 URI Specification)",
+        "href": "https://www.rfc-editor.org/rfc/rfc5870"
+      },
+      {
+        "label": "OpenStreetMap Wiki: Slippy Map Projection & Coordinates",
+        "href": "https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames"
+      }
+    ]
+  },
+  "measure": {
+    "title": "Verify unit prefixes, imperial vs US customary gallons and visible formulas",
+    "summary": "Data-size prefixes (kB vs KiB), US vs Imperial volume measures and squared/cubed conversion exponents are frequent sources of subtle calculation bugs. Inspecting the underlying formula catches conversion assumptions early.",
+    "sample": {
+      "title": "Separating decimal storage (GB) from binary memory (GiB)",
+      "input": "Category: Data Storage\nInput: 512 GiB → GB and bytes",
+      "output": "512 GiB = 549.756 GB (549,755,813,888 bytes)\nBinary uses powers of 1024; SI decimal uses powers of 1000."
+    },
+    "steps": [
+      {
+        "heading": "1. Select the physical dimension before converting",
+        "text": "Ensure both source and target units belong to the same physical quantity (length, area, volume, mass, temperature, pressure, energy, data). Area scales by the square of the length factor; volume scales by the cube."
+      },
+      {
+        "heading": "2. Watch decimal SI vs IEC binary prefixes in computing",
+        "text": "Storage manufacturers quote decimal GB (10⁹ bytes), whereas operating systems and memory quotas often measure binary GiB (2³⁰ bytes). Check both columns when sizing cloud disks."
+      },
+      {
+        "heading": "3. Inspect Geometry and Algebra formulas step by step",
+        "text": "Switch to Geometry or Algebra to inspect exact expressions, discriminants and domain restrictions (such as positive radii or non-zero denominators) alongside the optional 3D scale reference."
+      },
+      {
+        "heading": "4. Check temperature offsets vs temperature deltas",
+        "text": "Converting an absolute temperature reading (0 °C = 32 °F = 273.15 K) shifts the zero point, whereas converting a temperature change (Δ10 °C = Δ18 °F) scales only by the degree ratio."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Gallon or pint conversion differs from a UK recipe or spec sheet",
+        "reason": "A US liquid gallon (3.785 L) is roughly 17% smaller than an Imperial (UK) gallon (4.546 L).",
+        "action": "Select the explicit US gallon or Imperial gallon unit entry matching your specification."
+      },
+      {
+        "symptom": "Converted area looks off by a factor of 100 or 1000",
+        "reason": "Linear factors (1 m = 100 cm) were applied instead of squared area factors (1 m² = 10,000 cm²).",
+        "action": "Switch to the Area category so exponents are squared automatically."
+      },
+      {
+        "symptom": "3D visualization stops growing at extreme values",
+        "reason": "The 3D viewport clamps visual scale for usability while numeric arithmetic stays unbounded.",
+        "action": "Always read the calculated number and formula box rather than judging scale purely visually."
+      }
+    ],
+    "references": [
+      {
+        "label": "NIST: Guide for the Use of the International System of Units (SI)",
+        "href": "https://www.nist.gov/pml/special-publication-811"
+      },
+      {
+        "label": "BIPM: SI Brochure and Prefixes",
+        "href": "https://www.bipm.org/en/publications/si-brochure"
+      }
+    ]
+  },
+  "url": {
+    "title": "Distinguish full-URI encoding from query parameter encoding without double-escaping",
+    "summary": "Encoding an entire URL with encodeURIComponent breaks scheme slashes and query separators, while encodeURI leaves &, = and + inside parameter values unescaped. Matching the right function to the URL part prevents broken redirects.",
+    "sample": {
+      "title": "Embedding a callback URL safely inside a query parameter",
+      "input": "Base: https://auth.example/login\nParam redirect: https://app.example/cb?tab=a&view=1",
+      "output": "https://auth.example/login?redirect=https%3A%2F%2Fapp.example%2Fcb%3Ftab%3Da%26view%3D1"
+    },
+    "steps": [
+      {
+        "heading": "1. Parse the URL into structural parts before editing",
+        "text": "Split scheme, host, path, query pairs and fragment (#). Inspecting decoded key-value rows makes duplicate keys and nested callback URLs easy to verify."
+      },
+      {
+        "heading": "2. Encode parameter values individually, not the whole URL",
+        "text": "Use component encoding (encodeURIComponent) on individual keys and values so reserved characters like ?, & and = inside a nested URL become %3F, %26 and %3D."
+      },
+      {
+        "heading": "3. Watch + versus %20 in form-encoded query strings",
+        "text": "HTML form submissions (application/x-www-form-urlencoded) represent spaces with +, whereas RFC 3986 URI path encoding uses %20. Verify which rule your signature or HMAC canonicalizer expects."
+      },
+      {
+        "heading": "4. Check for accidental double encoding (%25)",
+        "text": "If you spot %2520 or %2526 in a URL, the string was percent-encoded twice. Decode step-by-step and compare against the raw query string expected by the server."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Server receives truncated redirect_uri after the first &",
+        "reason": "The inner URL parameter was not component-encoded, so the outer parser treated & as the start of a separate parameter.",
+        "action": "Encode the nested URL parameter value with component encoding so & becomes %26."
+      },
+      {
+        "symptom": "Signature or OAuth redirect verification fails on spaces",
+        "reason": "One side normalized spaces as + while the other normalized spaces as %20.",
+        "action": "Inspect the raw query string and pick URLSearchParams (+) vs RFC 3986 (%20) consistently."
+      },
+      {
+        "symptom": "Decoded URL shows unexpected host or javascript: scheme",
+        "reason": "Percent-encoding can hide open-redirect destinations or unsafe URI schemes during casual inspection.",
+        "action": "Always decode and validate hostname, scheme (https:) and path allowlists before following a user-supplied URL."
+      }
+    ],
+    "references": [
+      {
+        "label": "RFC 3986: Uniform Resource Identifier (URI) Generic Syntax",
+        "href": "https://www.rfc-editor.org/rfc/rfc3986"
+      },
+      {
+        "label": "WHATWG URL Standard",
+        "href": "https://url.spec.whatwg.org/"
+      }
+    ]
+  },
+  "age": {
+    "title": "Resolve month-end clamping, leap-day rules and exact day-double milestones",
+    "summary": "Chronological age counts whole calendar years and months rather than dividing elapsed days by 365.25. Handling January 31 to February 28 transitions and February 29 births explicitly avoids off-by-one discrepancies.",
+    "sample": {
+      "title": "Calculating age across month-end clamping and leap years",
+      "input": "Birth date: 2000-02-29\nTarget date: 2026-03-01\nFeb 29 policy: Observe March 1 in non-leap years",
+      "output": "Chronological age: 26 years, 0 months, 1 day\nTotal elapsed: 9,497 days (across 7 Feb 29 dates passed)"
+    },
+    "steps": [
+      {
+        "heading": "1. Anchor to calendar dates before adding birth time",
+        "text": "Enter both YYYY-MM-DD dates first to inspect exact years, months and remaining days. Month-end start dates (such as the 31st) clamp cleanly to the last day of shorter target months instead of wrapping backward."
+      },
+      {
+        "heading": "2. Pick the jurisdiction’s February 29 convention",
+        "text": "When born on February 29, toggle between March 1 (used for legal milestones in many jurisdictions) and February 28 to verify next-birthday countdowns alongside the next true leap-year birthday."
+      },
+      {
+        "heading": "3. Separate chronological age from total elapsed days",
+        "text": "Single-unit totals (total days, weeks, hours and seconds) measure exact UTC calendar intervals across leap years. Enable Live Local Seconds only when tracking a real-time counter targeting today."
+      },
+      {
+        "heading": "4. Use Compare and Target Finder for planning milestones",
+        "text": "Switch to Age Difference to find exact gap days and the calendar date when an older person has lived twice as many days as a younger person, or use Target Age Finder for 10,000-day and 1-billion-second dates."
+      }
+    ],
+    "troubleshooting": [
+      {
+        "symptom": "Adding total years × 365 days does not match Total Days",
+        "reason": "Leap years add an extra day in February every 4 years (except centuries not divisible by 400).",
+        "action": "Use exact calendar-span day counts rather than multiplying years by 365 or 365.25."
+      },
+      {
+        "symptom": "Twice-as-old date sits one day earlier than calendar year doubling",
+        "reason": "Two equal spans of calendar years can contain a different count of February 29 leap days.",
+        "action": "Verify the Twice as old (exact days) output by adding the exact day gap between both birth dates to the younger birth date."
+      },
+      {
+        "symptom": "Seconds counter shifts when browser timezone changes",
+        "reason": "Live seconds compute elapsed time in local browser time against the birth time of day.",
+        "action": "Leave live ticking off and supply explicit UTC/local birth dates when comparing purely date-level spans."
+      }
+    ],
+    "references": [
+      {
+        "label": "ISO 8601: Date and Time Representation Standard",
+        "href": "https://www.iso.org/iso-8601-date-and-time-format.html"
+      },
+      {
+        "label": "U.S. Naval Observatory: Leap Year Rules (Gregorian Calendar)",
+        "href": "https://aa.usno.navy.mil/faq/calendars"
       }
     ]
   }

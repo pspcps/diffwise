@@ -5,7 +5,7 @@ const React = require('react');
 const {renderToStaticMarkup} = require('react-dom/server');
 for (const extension of ['.ts','.tsx']) require.extensions[extension]=(module,filename)=>module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true,resolveJsonModule:true}}).outputText,filename);
 const {INFORMATION_PAGES,HOME_PAGE,PORTFOLIO_PAGE,PORTFOLIO_V1_PAGE,PORTFOLIO_V2_PAGE,PORTFOLIO_V3_PAGE,RESUME_PAGE,RESUME_PAGES,NOT_FOUND,TOOL_PAGES}=require('../src/seo/pages.ts');
-const {SITE_ORIGIN,structuredData}=require('../src/seo/metadata.ts');
+const {SITE_ORIGIN,structuredData,canonicalPath,isVariantPage}=require('../src/seo/metadata.ts');
 const InformationPage=require('../src/seo/InformationPage.tsx').default;
 const {isInformationId}=require('../src/seo/siteInformation.ts');
 const SearchContent=require('../src/seo/SearchContent.tsx').default;
@@ -19,10 +19,11 @@ const template=fs.readFileSync(path.join(output,'index.html'),'utf8');
 const preview=process.env.VERCEL_ENV==='preview';
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function head(page) {
- const robots=preview||page.id==='notfound'?'noindex, follow':'index, follow, max-image-preview:large';
+ const robots=preview||page.id==='notfound'||isVariantPage(page.id)?'noindex, follow':'index, follow, max-image-preview:large';
+ const canonical=SITE_ORIGIN+canonicalPath(page);
  const meta=(name,content,property=false)=>`<meta ${property?'property':'name'}="${name}" content="${escape(content)}" />`;
- const tags=[`<title>${escape(page.title)}</title>`,meta('title',page.title),meta('description',page.description),meta('robots',robots),`<link rel="canonical" href="${SITE_ORIGIN+page.path}" />`,meta('author','Prakash Choudhary')];
- for(const [key,value] of Object.entries({'og:type':(page.id==='portfolio'||page.id==='portfolio-v1'||page.id==='portfolio-v2'||page.id==='portfolio-v3')?'profile':'website','og:site_name':'PSDevTool','og:title':page.title,'og:description':page.description,'og:url':SITE_ORIGIN+page.path,'og:image':SITE_ORIGIN+'/og-image.png','og:image:type':'image/png','og:image:width':'1200','og:image:height':'630','og:image:alt':'PSDevTool — your everyday developer toolkit'}))tags.push(meta(key,value,true));
+ const tags=[`<title>${escape(page.title)}</title>`,meta('title',page.title),meta('description',page.description),meta('robots',robots),`<link rel="canonical" href="${canonical}" />`,meta('author','Prakash Choudhary')];
+ for(const [key,value] of Object.entries({'og:type':(page.id==='portfolio'||page.id==='portfolio-v1'||page.id==='portfolio-v2'||page.id==='portfolio-v3')?'profile':'website','og:site_name':'PSDevTool','og:title':page.title,'og:description':page.description,'og:url':canonical,'og:image':SITE_ORIGIN+'/og-image.png','og:image:type':'image/png','og:image:width':'1200','og:image:height':'630','og:image:alt':'PSDevTool — your everyday developer toolkit'}))tags.push(meta(key,value,true));
  for(const [key,value] of Object.entries({'twitter:card':'summary_large_image','twitter:title':page.title,'twitter:description':page.description,'twitter:url':SITE_ORIGIN+page.path,'twitter:image':SITE_ORIGIN+'/og-image.png','twitter:image:alt':'PSDevTool — your everyday developer toolkit','theme-color':'#0f1412','application-name':'PSDevTool','apple-mobile-web-app-title':'PSDevTool'}))tags.push(meta(key,value));
  tags.push('<link rel="icon" href="/favicon.ico?v=ps-1" sizes="any" />','<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=ps-1" />','<link rel="icon" type="image/png" sizes="96x96" href="/brand/icon-96.png" />','<link rel="apple-touch-icon" sizes="180x180" href="/brand/icon-180.png" />','<link rel="manifest" href="/site.webmanifest" />');
  if(process.env.GOOGLE_SITE_VERIFICATION)tags.push(meta('google-site-verification',process.env.GOOGLE_SITE_VERIFICATION));
@@ -48,7 +49,7 @@ for(const page of [HOME_PAGE,...INFORMATION_PAGES,...TOOL_PAGES,PORTFOLIO_PAGE,P
  const filename=page.id==='notfound'?path.join(output,'404.html'):path.join(output,page.path,'index.html');
  fs.mkdirSync(path.dirname(filename),{recursive:true});fs.writeFileSync(filename,html);
 }
-const urls=[HOME_PAGE,...INFORMATION_PAGES,...TOOL_PAGES,PORTFOLIO_PAGE,PORTFOLIO_V1_PAGE,PORTFOLIO_V2_PAGE,PORTFOLIO_V3_PAGE,RESUME_PAGE,...RESUME_PAGES];
+const urls=[HOME_PAGE,...INFORMATION_PAGES,...TOOL_PAGES,PORTFOLIO_PAGE,RESUME_PAGE];
 fs.writeFileSync(path.join(output,'sitemap.xml'),'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.map(p=>`  <url><loc>${SITE_ORIGIN+p.path}</loc></url>`).join('\n')+'\n</urlset>\n');
 fs.writeFileSync(path.join(output,'robots.txt'),preview?'User-agent: *\nDisallow: /\n':'User-agent: *\nAllow: /\n\nSitemap: '+SITE_ORIGIN+'/sitemap.xml\n');
 console.log(`Generated ${urls.length} crawlable pages, a 404 page, sitemap and ${preview?'preview noindex':'production'} metadata.`);

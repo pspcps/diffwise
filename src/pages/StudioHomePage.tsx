@@ -280,7 +280,7 @@ export default function StudioHomePage({
                   setFavoritesOnly(false);
                 }}
               >
-                Show all 20 tools
+                Show all {TOOLS.length} tools
               </button>
             </div>
           )}

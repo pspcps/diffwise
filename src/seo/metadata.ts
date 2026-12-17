@@ -106,6 +106,24 @@ export function structuredData(page: SearchPage) {
     });
   return { "@context": "https://schema.org", "@graph": graph };
 }
+export function isVariantPage(id: SearchPage["id"]) {
+  return (
+    id === "portfolio-v1" ||
+    id === "portfolio-v2" ||
+    id === "portfolio-v3" ||
+    id.startsWith("resume-")
+  );
+}
+export function canonicalPath(page: SearchPage) {
+  if (
+    page.id === "portfolio-v1" ||
+    page.id === "portfolio-v2" ||
+    page.id === "portfolio-v3"
+  )
+    return "/portfolio/";
+  if (page.id.startsWith("resume-")) return "/resume/";
+  return page.path;
+}
 export function applyPageMetadata(page: SearchPage) {
   document.title = page.title;
   const set = (selector: string, content: string) => {
@@ -118,17 +136,18 @@ export function applyPageMetadata(page: SearchPage) {
     const attr = prefix === "og" ? "property" : "name";
     set(`meta[${attr}="${prefix}:title"]`, page.title);
     set(`meta[${attr}="${prefix}:description"]`, page.description);
-    set(`meta[${attr}="${prefix}:url"]`, SITE_ORIGIN + page.path);
+    set(`meta[${attr}="${prefix}:url"]`, SITE_ORIGIN + canonicalPath(page));
   }
   const canonical = document.querySelector<HTMLLinkElement>(
     'link[rel="canonical"]',
   );
-  if (canonical) canonical.href = SITE_ORIGIN + page.path;
+  if (canonical) canonical.href = SITE_ORIGIN + canonicalPath(page);
   const schema = document.getElementById("page-structured-data");
   if (schema) schema.textContent = JSON.stringify(structuredData(page));
   set(
     'meta[name="robots"]',
     page.id === "notfound" ||
+      isVariantPage(page.id) ||
       document.documentElement.dataset.indexable === "false"
       ? "noindex, follow"
       : "index, follow, max-image-preview:large",

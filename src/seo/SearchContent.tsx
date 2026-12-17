@@ -1,6 +1,7 @@
 import ToolWorkflow from "./ToolWorkflow";
 import ToolGuide from "./ToolGuide";
 import SiteFooter from "./SiteFooter";
+import workflows from "./tool-workflows.json";
 import {
   HOME_PAGE,
   TOOL_PAGES,
@@ -60,7 +61,7 @@ export default function SearchContent({
       {TOOL_PAGES.some((tool) => tool.id === page.id) && (
         <nav className="guide-contents" aria-label="On this tool guide">
           <a href="#worked-example">Worked example</a>
-          {["json", "time", "api"].includes(page.id) && (
+          {Object.prototype.hasOwnProperty.call(workflows, page.id) && (
             <a href="#practical-workflow">
               Detailed workflow & troubleshooting
             </a>

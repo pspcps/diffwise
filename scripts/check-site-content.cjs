@@ -17,6 +17,7 @@ assert.equal(workflows.json.sample.input,NESTED_RESPONSE_EXAMPLE);
 assert.deepEqual(decodeJsonStrings(JSON.parse(workflows.json.sample.input)).value,JSON.parse(workflows.json.sample.output));
 assert.deepEqual(JSON.parse(exampleJsonSource('?example=nested-response')),JSON.parse(workflows.json.sample.output));
 assert.equal(exampleJsonSource('?example=unknown'),'');assert.equal(exampleJsonSource(''),'');
+assert.deepEqual(Object.keys(workflows).sort(),tools.map(t=>t.id).sort());
 for(const [id,workflow] of Object.entries(workflows)) {
  const tool=tools.find(p=>p.id===id),html=fs.readFileSync('dist'+tool.path+'index.html','utf8');
  for(const content of [workflow.title,workflow.summary,workflow.sample.input,workflow.sample.output,...workflow.steps.map(s=>s.text),...workflow.troubleshooting.map(s=>s.action)])assert.ok(html.includes(escape(content)),id);
