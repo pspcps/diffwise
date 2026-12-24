@@ -13,6 +13,7 @@ import {
   type Connection, type Edge, type Node, type NodeProps, type NodeTypes,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { sanitizeSvgString } from '../../utils/sanitizeMarkup';
 
 type LabMode = 'mermaid' | 'system' | 'database';
 let mermaidLanguageRegistered = false;
@@ -59,8 +60,10 @@ function MermaidView() {
   const [isPanning, setIsPanning] = useState(false);
   const startPanRef = useRef({ x: 0, y: 0, initialX: 0, initialY: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
+  const renderGenRef = useRef(0);
 
   const renderDiagram = async (code: string) => {
+    const generation = ++renderGenRef.current;
     if (!code.trim()) {
       setSvg('');
       setError('');
@@ -68,12 +71,13 @@ function MermaidView() {
     }
     setBusy(true);
     setError('');
+    const uniqueId = `devbench-mmd-${Date.now()}-${generation}`;
     try {
       const module = await import('mermaid');
       const mermaid = module.default;
       mermaid.initialize({
         startOnLoad: false,
-        securityLevel: 'loose',
+        securityLevel: 'strict',
         theme: 'default',
         themeVariables: {
           fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
@@ -93,14 +97,25 @@ function MermaidView() {
         },
       });
 
-      const uniqueId = `devbench-mmd-${Date.now()}`;
       const result = await mermaid.render(uniqueId, code);
-      setSvg(result.svg);
+      if (generation !== renderGenRef.current) return;
+      const safeSvg = sanitizeSvgString(result.svg);
+      if (!safeSvg) {
+        setSvg('');
+        setError('Rendered diagram markup could not be safely validated.');
+        return;
+      }
+      setSvg(safeSvg);
       setError('');
     } catch (cause) {
+      if (generation !== renderGenRef.current) return;
+      document.getElementById(uniqueId)?.remove();
+      document.getElementById(`d${uniqueId}`)?.remove();
       setError(cause instanceof Error ? cause.message : 'Could not render diagram syntax.');
     } finally {
-      setBusy(false);
+      if (generation === renderGenRef.current) {
+        setBusy(false);
+      }
     }
   };
 

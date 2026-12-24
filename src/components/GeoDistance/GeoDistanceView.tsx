@@ -218,8 +218,9 @@ export const GeoDistanceView: React.FC = () => {
 
   // Get User's current location via HTML5 Geolocation API
   const handleUseCurrentLocation = (target: 'A' | 'B') => {
+    setQuickInputError(null);
     if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
+      setQuickInputError('Geolocation is not supported by your browser.');
       return;
     }
     navigator.geolocation.getCurrentPosition(
@@ -233,7 +234,7 @@ export const GeoDistanceView: React.FC = () => {
         }
       },
       err => {
-        alert(`Failed to retrieve location: ${err.message}`);
+        setQuickInputError(`Failed to retrieve location: ${err.message}`);
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );

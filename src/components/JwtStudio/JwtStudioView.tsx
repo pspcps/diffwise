@@ -17,7 +17,12 @@ import {
 
 function base64UrlEncode(str: string): string {
   try {
-    return btoa(unescape(encodeURIComponent(str)))
+    const bytes = new TextEncoder().encode(str);
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary)
       .replace(/\+/g, "-")
       .replace(/\//g, "_")
       .replace(/=+$/, "");
@@ -32,10 +37,26 @@ function base64UrlDecode(str: string): string {
     while (base64.length % 4) {
       base64 += "=";
     }
-    return decodeURIComponent(escape(atob(base64)));
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
   } catch {
     return "";
   }
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const maxLen = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < maxLen; i += 1) {
+    const charA = i < a.length ? a.charCodeAt(i) : 0;
+    const charB = i < b.length ? b.charCodeAt(i) : 0;
+    diff |= charA ^ charB;
+  }
+  return diff === 0;
 }
 
 const STANDARD_CLAIM_LABELS: Record<string, string> = {
@@ -183,7 +204,10 @@ export default function JwtStudioView() {
 
   // Initialize with sample token on first load
   useEffect(() => {
-    loadSample("valid");
+    const timer = setTimeout(() => {
+      void loadSample("valid");
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   // When user edits the raw token input string:
@@ -213,18 +237,29 @@ export default function JwtStudioView() {
     try {
       const decodedHeader = base64UrlDecode(parts[0]);
       const decodedPayload = base64UrlDecode(parts[1]);
+      if (!decodedHeader || !decodedPayload) {
+        throw new Error("Missing or undecodable JWT segment");
+      }
 
-      if (decodedHeader) {
-        setHeaderJson(JSON.stringify(JSON.parse(decodedHeader), null, 2));
+      const header = JSON.parse(decodedHeader);
+      const payload = JSON.parse(decodedPayload);
+      if (
+        !header ||
+        typeof header !== "object" ||
+        Array.isArray(header) ||
+        !payload ||
+        typeof payload !== "object" ||
+        Array.isArray(payload)
+      ) {
+        throw new Error("JWT header and payload must be JSON objects");
       }
-      if (decodedPayload) {
-        setPayloadJson(JSON.stringify(JSON.parse(decodedPayload), null, 2));
-      }
+
+      setHeaderJson(JSON.stringify(header, null, 2));
+      setPayloadJson(JSON.stringify(payload, null, 2));
       setParseError(null);
 
       // This inspector supports HS256 only. Other algorithms are never marked verified.
-      const header = JSON.parse(decodedHeader);
-      if (header?.alg !== "HS256") {
+      if (header.alg !== "HS256") {
         setSignatureStatus("unsupported");
         return;
       }
@@ -234,7 +269,9 @@ export default function JwtStudioView() {
           secretKey,
         );
         if (generation === verificationVersion.current)
-          setSignatureStatus(expectedSig === parts[2] ? "valid" : "invalid");
+          setSignatureStatus(
+            timingSafeEqual(expectedSig, parts[2]) ? "valid" : "invalid",
+          );
       } else {
         setSignatureStatus("unchecked");
       }
@@ -290,7 +327,9 @@ export default function JwtStudioView() {
         newSecret,
       );
       if (generation === verificationVersion.current)
-        setSignatureStatus(expected === parts[2] ? "valid" : "invalid");
+        setSignatureStatus(
+          timingSafeEqual(expected, parts[2]) ? "valid" : "invalid",
+        );
     } catch {
       /* Incomplete tokens stay unverified. */
     }

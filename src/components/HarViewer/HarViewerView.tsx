@@ -302,6 +302,7 @@ export default function HarViewerView() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [harError, setHarError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Copy helper
@@ -311,21 +312,29 @@ export default function HarViewerView() {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  // Parse HAR file
+  // Parse HAR file (capped at 50 MB to prevent browser memory exhaustion)
+  const MAX_HAR_BYTES = 50 * 1024 * 1024;
   const loadHarFile = (file: File) => {
+    setHarError(null);
+    if (file.size > MAX_HAR_BYTES) {
+      setHarError('HAR file exceeds the 50 MB browser safety limit. Export a smaller capture and try again.');
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => setHarError('Failed to read the selected HAR file.');
     reader.onload = (e) => {
       try {
         const raw = e.target?.result as string;
         const parsed = JSON.parse(raw);
-        if (parsed.log && Array.isArray(parsed.log.entries)) {
+        if (parsed && parsed.log && Array.isArray(parsed.log.entries)) {
           setHarData(parsed);
           setSelectedEntry(parsed.log.entries[0] || null);
+          setHarError(null);
         } else {
-          alert('Invalid HAR file: Missing log.entries structure');
+          setHarError('Invalid HAR file: Missing log.entries structure.');
         }
       } catch {
-        alert('Failed to parse HAR JSON file.');
+        setHarError('Failed to parse HAR JSON file. Check that the file is valid JSON.');
       }
     };
     reader.readAsText(file);
@@ -345,20 +354,71 @@ export default function HarViewerView() {
     }
   };
 
-  // Sanitized Export: Strips tokens, cookies, auth headers for safe bug sharing
+  // Sanitized Export: Strips tokens, cookies, auth headers, and sensitive query params for safe bug sharing
   const exportSanitizedHar = () => {
     if (!harData) return;
+    const sensitiveHeaders = new Set([
+      'authorization',
+      'cookie',
+      'set-cookie',
+      'x-api-key',
+      'api-key',
+      'proxy-authorization',
+      'x-auth-token',
+      'x-csrf-token',
+      'x-xsrf-token',
+      'x-access-token',
+    ]);
+    const sensitiveParams = new Set([
+      'token',
+      'api_key',
+      'apikey',
+      'key',
+      'secret',
+      'password',
+      'passwd',
+      'auth',
+      'access_token',
+      'refresh_token',
+      'id_token',
+      'jwt',
+      'signature',
+      'sig',
+    ]);
     const sanitized = JSON.parse(JSON.stringify(harData)) as HarData;
     sanitized.log.entries.forEach(entry => {
-      entry.request.headers = entry.request.headers.map(h => {
-        const name = h.name.toLowerCase();
-        if (name === 'authorization' || name === 'cookie' || name === 'x-api-key' || name === 'proxy-authorization') {
-          return { name: h.name, value: '[REDACTED_BY_PSDEVTOOL]' };
+      entry.request.headers = (entry.request.headers || []).map(h =>
+        sensitiveHeaders.has(h.name.toLowerCase())
+          ? { name: h.name, value: '[REDACTED_BY_PSDEVTOOL]' }
+          : h
+      );
+      entry.response.headers = (entry.response.headers || []).map(h =>
+        sensitiveHeaders.has(h.name.toLowerCase())
+          ? { name: h.name, value: '[REDACTED_BY_PSDEVTOOL]' }
+          : h
+      );
+      entry.request.queryString = (entry.request.queryString || []).map(q =>
+        sensitiveParams.has(q.name.toLowerCase())
+          ? { name: q.name, value: '[REDACTED]' }
+          : q
+      );
+      try {
+        const parsedUrl = new URL(entry.request.url);
+        let urlModified = false;
+        parsedUrl.searchParams.forEach((_v, k) => {
+          if (sensitiveParams.has(k.toLowerCase())) {
+            parsedUrl.searchParams.set(k, '[REDACTED]');
+            urlModified = true;
+          }
+        });
+        if (urlModified) {
+          entry.request.url = parsedUrl.toString();
         }
-        return h;
-      });
-      entry.request.cookies = entry.request.cookies.map(c => ({ name: c.name, value: '[REDACTED]' }));
-      entry.response.cookies = entry.response.cookies.map(c => ({ name: c.name, value: '[REDACTED]' }));
+      } catch {
+        // leave relative or unparseable URL unchanged
+      }
+      entry.request.cookies = (entry.request.cookies || []).map(c => ({ name: c.name, value: '[REDACTED]' }));
+      entry.response.cookies = (entry.response.cookies || []).map(c => ({ name: c.name, value: '[REDACTED]' }));
     });
     const blob = new Blob([JSON.stringify(sanitized, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -370,7 +430,7 @@ export default function HarViewerView() {
   };
 
   // Overall Statistics
-  const entries = harData?.log.entries || [];
+  const entries = useMemo(() => harData?.log.entries || [], [harData]);
   const stats = useMemo(() => {
     if (entries.length === 0) return { totalSize: 0, totalTime: 0, failedCount: 0, domains: 0 };
     let totalSize = 0;
@@ -457,6 +517,7 @@ export default function HarViewerView() {
             className="hidden"
             onChange={(e) => {
               if (e.target.files && e.target.files[0]) loadHarFile(e.target.files[0]);
+              e.target.value = '';
             }}
           />
           <button
@@ -490,6 +551,20 @@ export default function HarViewerView() {
           )}
         </div>
       </div>
+
+      {harError && (
+        <div role="alert" className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-lg border border-[#f19aa6]/40 bg-[#f19aa6]/10 px-3 py-2 text-xs text-[#f19aa6]">
+          <span>{harError}</span>
+          <button
+            type="button"
+            onClick={() => setHarError(null)}
+            className="text-[#f19aa6] hover:text-[#e4ebdd]"
+            aria-label="Dismiss HAR error"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
 
       {!harData ? (
         /* Empty Upload State */

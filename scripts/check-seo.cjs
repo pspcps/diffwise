@@ -32,6 +32,7 @@ const legacy=resolveLocation({pathname:'/',search:'',hash:'#/distance?lat1=51&lo
 assert.equal(resolveLocation({pathname:'/unknown-page/',search:'',hash:''}).page.id,'notfound');
 assert.equal(resolveLocation({pathname:'/tools/json-formatter/',search:'',hash:'#how-to-use'}).page.id,'json');
 const sitemap=fs.readFileSync(path.join(dist,'sitemap.xml'),'utf8');assert.ok(!sitemap.includes('#'));assert.equal((sitemap.match(/<loc>/g)||[]).length,sitemapPages.length);for(const p of sitemapPages)assert.ok(sitemap.includes('https://psdevtool.online'+p.path));
+const publicSitemap=fs.readFileSync(path.join(root,'public/sitemap.xml'),'utf8');assert.equal(publicSitemap.trim(),sitemap.trim(),'public/sitemap.xml must match generated canonical dist/sitemap.xml');
 for(const p of pages.filter(p=>isVariantPage(p.id)))assert.ok(!sitemap.includes('https://psdevtool.online'+p.path),`variant ${p.path} should not be in sitemap`);
 const robots=fs.readFileSync(path.join(dist,'robots.txt'),'utf8');assert.ok(preview?robots.includes('Disallow: /'):robots.includes('Sitemap: https://psdevtool.online/sitemap.xml'));
 const missing=fs.readFileSync(path.join(dist,'404.html'),'utf8');assert.ok(missing.includes('noindex, follow'));

@@ -3,6 +3,23 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import YAML from 'yaml';
 import { ApiResponseViewer } from './ApiResponseViewer';
 import {
+  encodeBasicAuth,
+  generateCurlCommand,
+  mergeUrlQueryParams,
+  nextRequestId,
+  parseCurlCommand,
+  sanitizeHeaderName,
+  sanitizeHeaderValue,
+  validateHttpUrl,
+  validateStoredCollections,
+  validateStoredHistory,
+  type ApiCollection,
+  type ApiRequestItem,
+  type BodyType,
+  type HttpMethod,
+  type KeyValuePair,
+} from './curlUtils';
+import {
   Send,
   Plus,
   FolderPlus,
@@ -23,45 +40,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
-
-export interface KeyValuePair {
-  id: string;
-  key: string;
-  value: string;
-  enabled: boolean;
-  description?: string;
-}
-
-export type BodyType = 'none' | 'json' | 'graphql' | 'form-data' | 'x-www-form-urlencoded' | 'raw';
-
-export interface ApiRequestItem {
-  id: string;
-  name: string;
-  method: HttpMethod;
-  url: string;
-  params: KeyValuePair[];
-  headers: KeyValuePair[];
-  bodyType: BodyType;
-  bodyContent: string;
-  authType: 'none' | 'bearer' | 'basic' | 'apikey';
-  authBearerToken?: string;
-  authBasicUser?: string;
-  authBasicPass?: string;
-  authApiKeyName?: string;
-  authApiKeyValue?: string;
-  authApiKeyLocation?: 'header' | 'query';
-  useCorsProxy?: boolean;
-  graphqlQuery?: string;
-  graphqlVariables?: string;
-  graphqlOperationName?: string;
-}
-
-export interface ApiCollection {
-  id: string;
-  name: string;
-  requests: ApiRequestItem[];
-}
+export type { HttpMethod, KeyValuePair, BodyType, ApiRequestItem, ApiCollection };
 
 export interface ApiResponseData {
   status: number;
@@ -306,143 +285,8 @@ const DEFAULT_SAMPLE_SWAGGER = {
 
 const STORAGE_KEY = 'psdevtool_apidesk_collections_v1';
 const HISTORY_KEY = 'psdevtool_apidesk_history_v1';
-
-
-export function parseCurlCommand(rawInput: string): Partial<ApiRequestItem> | null {
-  if (!rawInput) return null;
-  const trimmed = rawInput.trim();
-  
-  // Normalize line continuations and bash ANSI quotes
-  const normalized = trimmed
-    .split("\n").map(l => l.replace(/\\$/, "").trim()).join(" ")
-    .replace(/\$'([\s\S]*?)'/g, "'$1'")
-    .trim();
-  const isCurl = normalized.toLowerCase().startsWith("curl") || normalized.includes(" -H ") || normalized.includes(" --header ");
-  if (!isCurl) return null;
-
-  let method: HttpMethod = "GET";
-  let url = "";
-  const headers: KeyValuePair[] = [];
-  const params: KeyValuePair[] = [];
-  let bodyContent = "";
-  let bodyType: BodyType = "none";
-  let authType: "none" | "bearer" | "basic" | "apikey" = "none";
-  let authBearerToken = "";
-  let authBasicUser = "";
-  let authBasicPass = "";
-
-  // 1. HTTP Method
-  const methodMatch = normalized.match(/(?:-X|--request)\s+['"]?([A-Za-z]+)['"]?/i);
-  if (methodMatch) {
-    const m = methodMatch[1].toUpperCase();
-    if (["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"].includes(m)) {
-      method = m as HttpMethod;
-    }
-  }
-
-  // 2. URL Extraction
-  const urlMatch = normalized.match(/['"](https?:\/\/[^'"]+)['"]/i) ||
-                   normalized.match(/(?:^|\s)(https?:\/\/[^\s'"]+)/i);
-  if (urlMatch) {
-    url = urlMatch[1].trim();
-  } else {
-    const domainMatch = normalized.match(/['"]?([a-zA-Z0-9.-]+\.[a-zA-Z]{2,}[^\s'"]*)['"]?/i);
-    if (domainMatch) {
-      url = "https://" + domainMatch[1].trim();
-    }
-  }
-
-  // Parse Query Parameters from URL
-  if (url.includes("?")) {
-    try {
-      const qPart = url.substring(url.indexOf("?") + 1);
-      const searchParams = new URLSearchParams(qPart);
-      searchParams.forEach((val, k) => {
-        params.push({
-          id: Math.random().toString(36).substring(2, 9),
-          key: k,
-          value: val,
-          enabled: true,
-        });
-      });
-    } catch {}
-  }
-
-  // 3. Headers
-  const headerRegex = /(?:-H|--header)\s+(?:[']([^']*)[']|["]([^"]*)["]|(\S+))/gi;
-  let hMatch;
-  while ((hMatch = headerRegex.exec(normalized)) !== null) {
-    const rawHeader = hMatch[1] ?? hMatch[2] ?? hMatch[3] ?? "";
-    const colonIdx = rawHeader.indexOf(":");
-    if (colonIdx > 0) {
-      const key = rawHeader.substring(0, colonIdx).trim();
-      const value = rawHeader.substring(colonIdx + 1).trim();
-
-      if (key.toLowerCase() === "authorization") {
-        if (value.toLowerCase().startsWith("bearer ")) {
-          authType = "bearer";
-          authBearerToken = value.substring(7).trim();
-        } else if (value.toLowerCase().startsWith("basic ")) {
-          authType = "basic";
-          try {
-            const decoded = atob(value.substring(6).trim());
-            const [u, p] = decoded.split(":");
-            authBasicUser = u || "";
-            authBasicPass = p || "";
-          } catch {}
-        }
-      }
-
-      headers.push({
-        id: Math.random().toString(36).substring(2, 9),
-        key,
-        value,
-        enabled: true,
-      });
-    }
-  }
-
-  // 4. Basic Auth flag (-u / --user)
-  const userMatch = normalized.match(/(?:-u|--user)\s+['"]?([^\x27":\s]+)(?::([^\x27"\s]*))?['"]?/i);
-  if (userMatch) {
-    authType = "basic";
-    authBasicUser = userMatch[1] || "";
-    authBasicPass = userMatch[2] || "";
-  }
-
-  // 5. Body (-d, --data, --data-raw, --data-binary, --data-ascii, --json)
-  const dataRegex = /(?:-d|--data|--data-raw|--data-binary|--data-ascii|--json)\s+(?:[']([\s\S]*?)[']|["]((?:\\.|[^"\\])*)["]|(\S+))/gi;
-  let dMatch;
-  while ((dMatch = dataRegex.exec(normalized)) !== null) {
-    const bodyStr = dMatch[1] ?? dMatch[2] ?? dMatch[3] ?? "";
-    bodyContent = bodyStr;
-    if (!methodMatch) {
-      method = "POST";
-    }
-  }
-
-  if (bodyContent) {
-    try {
-      JSON.parse(bodyContent);
-      bodyType = "json";
-    } catch {
-      bodyType = "raw";
-    }
-  }
-
-  return {
-    method,
-    url: url || "https://api.example.com",
-    headers: headers.length > 0 ? headers : [{ id: "h-def", key: "Accept", value: "application/json", enabled: true }],
-    params,
-    bodyType,
-    bodyContent,
-    authType,
-    authBearerToken,
-    authBasicUser,
-    authBasicPass,
-  };
-}
+const MAX_SWAGGER_FILE_BYTES = 5 * 1024 * 1024;
+const SWAGGER_FETCH_TIMEOUT_MS = 15000;
 
 export default function ApiStudioView() {
   // Top level mode: 'client' (Postman API Client) vs 'swagger' (Swagger / OpenAPI Hub)
@@ -451,7 +295,8 @@ export default function ApiStudioView() {
   const [collections, setCollections] = useState<ApiCollection[]>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      return stored ? JSON.parse(stored) : DEFAULT_COLLECTIONS;
+      if (!stored) return DEFAULT_COLLECTIONS;
+      return validateStoredCollections(JSON.parse(stored)) ?? DEFAULT_COLLECTIONS;
     } catch {
       return DEFAULT_COLLECTIONS;
     }
@@ -460,7 +305,8 @@ export default function ApiStudioView() {
   const [history, setHistory] = useState<ApiRequestItem[]>(() => {
     try {
       const stored = localStorage.getItem(HISTORY_KEY);
-      return stored ? JSON.parse(stored) : [];
+      if (!stored) return [];
+      return validateStoredHistory(JSON.parse(stored));
     } catch {
       return [];
     }
@@ -480,9 +326,12 @@ export default function ApiStudioView() {
   const [curlParsedToast, setCurlParsedToast] = useState<string | null>(null);
   const [searchFilter, setSearchFilter] = useState('');
 
-  // Modals
+  // Modals & inline creation states
   const [showCurlModal, setShowCurlModal] = useState(false);
   const [curlInput, setCurlInput] = useState('');
+  const [curlModalError, setCurlModalError] = useState<string | null>(null);
+  const [showNewCollectionInput, setShowNewCollectionInput] = useState(false);
+  const [newCollectionName, setNewCollectionName] = useState('');
 
   // --- SWAGGER / OPENAPI STATE ---
   const [swaggerUrlInput, setSwaggerUrlInput] = useState('https://petstore.swagger.io/v2/swagger.json');
@@ -622,42 +471,56 @@ export default function ApiStudioView() {
     const startTime = performance.now();
 
     try {
-      let targetUrl = activeRequest.url.trim();
-
-      // Append query params if any
-      const activeParams = activeRequest.params.filter(p => p.enabled && p.key.trim());
-      if (activeParams.length > 0 && !targetUrl.includes('?')) {
-        const qs = new URLSearchParams();
-        activeParams.forEach(p => qs.append(p.key.trim(), p.value));
-        targetUrl += `?${qs.toString()}`;
+      const rawUrl = activeRequest.url.trim();
+      const validation = validateHttpUrl(rawUrl);
+      if (!validation.ok) {
+        setErrorMessage(validation.error);
+        setIsLoading(false);
+        return;
       }
 
-      // If CORS proxy enabled, wrap URL
+      // Append enabled query params & optional query API key cleanly (even when URL already contains '?')
+      const extraQuery =
+        activeRequest.authType === 'apikey' &&
+        activeRequest.authApiKeyName?.trim() &&
+        activeRequest.authApiKeyValue &&
+        activeRequest.authApiKeyLocation === 'query'
+          ? [{ key: activeRequest.authApiKeyName.trim(), value: activeRequest.authApiKeyValue }]
+          : [];
+      let targetUrl = mergeUrlQueryParams(validation.url, activeRequest.params, extraQuery);
+
+      // If CORS proxy enabled, wrap validated URL
       if (activeRequest.useCorsProxy) {
         targetUrl = `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`;
       }
 
-      // Build Headers
+      // Build sanitized Headers
       const headersInit: Record<string, string> = {};
       activeRequest.headers
-        .filter(h => h.enabled && h.key.trim())
+        .filter(h => h.enabled && sanitizeHeaderName(h.key))
         .forEach(h => {
-          headersInit[h.key.trim()] = h.value;
+          const name = sanitizeHeaderName(h.key);
+          if (name) {
+            headersInit[name] = sanitizeHeaderValue(h.value);
+          }
         });
 
       // Auth Headers
-      if (activeRequest.authType === 'bearer' && activeRequest.authBearerToken) {
-        headersInit['Authorization'] = `Bearer ${activeRequest.authBearerToken.trim()}`;
+      if (activeRequest.authType === 'bearer' && activeRequest.authBearerToken?.trim()) {
+        headersInit['Authorization'] = `Bearer ${sanitizeHeaderValue(activeRequest.authBearerToken.trim())}`;
       } else if (activeRequest.authType === 'basic' && activeRequest.authBasicUser) {
-        const credentials = btoa(`${activeRequest.authBasicUser}:${activeRequest.authBasicPass || ''}`);
+        const credentials = encodeBasicAuth(activeRequest.authBasicUser, activeRequest.authBasicPass || '');
         headersInit['Authorization'] = `Basic ${credentials}`;
       } else if (
         activeRequest.authType === 'apikey' &&
-        activeRequest.authApiKeyName &&
+        activeRequest.authApiKeyName?.trim() &&
         activeRequest.authApiKeyValue &&
-        activeRequest.authApiKeyLocation === 'header'
+        (activeRequest.authApiKeyLocation ?? 'header') === 'header'
       ) {
-        headersInit[activeRequest.authApiKeyName.trim()] = activeRequest.authApiKeyValue;
+        const keyName = sanitizeHeaderName(activeRequest.authApiKeyName);
+        if (keyName) {
+          headersInit[keyName] = sanitizeHeaderValue(activeRequest.authApiKeyValue);
+        }
       }
 
       // Build Body
@@ -753,104 +616,40 @@ export default function ApiStudioView() {
     }
   };
 
-  // Generate cURL Command
-  const generateCurlCommand = (req: ApiRequestItem): string => {
-    const parts = ['curl', '-X', req.method];
-
-    // Headers
-    req.headers
-      .filter(h => h.enabled && h.key.trim())
-      .forEach(h => {
-        parts.push('-H', `'${h.key.trim()}: ${h.value}'`);
-      });
-
-    // Auth
-    if (req.authType === 'bearer' && req.authBearerToken) {
-      parts.push('-H', `'Authorization: Bearer ${req.authBearerToken.trim()}'`);
-    } else if (req.authType === 'basic' && req.authBasicUser) {
-      parts.push('-u', `'${req.authBasicUser}:${req.authBasicPass || ''}'`);
-    }
-
-    // Body
-    if (req.bodyType === 'graphql' && req.graphqlQuery) {
-      let varsObj = {};
-      try {
-        if (req.graphqlVariables?.trim()) varsObj = JSON.parse(req.graphqlVariables);
-      } catch {}
-      const payload = { query: req.graphqlQuery, variables: varsObj };
-      parts.push('-H', "'Content-Type: application/json'");
-      parts.push('-d', `'${JSON.stringify(payload).replace(/'/g, "\\'")}'`);
-    } else if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && req.bodyContent.trim()) {
-      parts.push('-d', `'${req.bodyContent.replace(/'/g, "\\'")}'`);
-    }
-
-    parts.push(`'${req.url}'`);
-    return parts.join(' ');
-  };
-
-  // Import cURL
+  // Import cURL using the shared hardened parser
   const handleParseCurl = () => {
-    if (!curlInput.trim()) return;
-
-    try {
-      const curl = curlInput.trim();
-      let method: HttpMethod = 'GET';
-      let url = '';
-      const headers: KeyValuePair[] = [];
-      let body = '';
-
-      const methodMatch = curl.match(/-X\s+([A-Z]+)/i) || curl.match(/--request\s+([A-Z]+)/i);
-      if (methodMatch) {
-        method = methodMatch[1].toUpperCase() as HttpMethod;
-      }
-
-      const urlMatch = curl.match(/['"](https?:\/\/[^'"]+)['"]/i) || curl.match(/\s(https?:\/\/[^\s]+)/i);
-      if (urlMatch) {
-        url = urlMatch[1];
-      }
-
-      const headerMatches = curl.matchAll(/(?:-H|--header)\s+['"]([^'"]+)['"]/gi);
-      for (const match of headerMatches) {
-        const headerStr = match[1];
-        const splitIdx = headerStr.indexOf(':');
-        if (splitIdx > 0) {
-          const key = headerStr.substring(0, splitIdx).trim();
-          const value = headerStr.substring(splitIdx + 1).trim();
-          headers.push({
-            id: Math.random().toString(36).substring(2, 9),
-            key,
-            value,
-            enabled: true,
-          });
-        }
-      }
-
-      const dataMatch = curl.match(/(?:-d|--data|--data-raw)\s+['"]([\s\S]*?)['"](?:\s|$)/i);
-      if (dataMatch) {
-        body = dataMatch[1];
-        if (!methodMatch) method = 'POST';
-      }
-
-      const newReq: ApiRequestItem = {
-        id: `req-curl-${Date.now()}`,
-        name: `Imported cURL (${method})`,
-        method,
-        url: url || 'https://api.example.com',
-        params: [],
-        headers,
-        bodyType: body ? 'json' : 'none',
-        bodyContent: body,
-        authType: 'none',
-        useCorsProxy: false,
-      };
-
-      setActiveRequest(newReq);
-      setShowCurlModal(false);
-      setCurlInput('');
-      setStudioMode('client');
-    } catch {
-      alert('Could not parse cURL string. Please check format.');
+    if (!curlInput.trim()) {
+      setCurlModalError('Paste a cURL command starting with "curl".');
+      return;
     }
+
+    const parsed = parseCurlCommand(curlInput);
+    if (!parsed) {
+      setCurlModalError('Could not parse cURL command. Check that it starts with "curl" and uses valid syntax.');
+      return;
+    }
+
+    const newReq: ApiRequestItem = {
+      id: nextRequestId('req-curl'),
+      name: `Imported cURL (${parsed.method || 'GET'})`,
+      method: parsed.method || 'GET',
+      url: parsed.url || 'https://api.example.com',
+      params: parsed.params || [],
+      headers: parsed.headers || [],
+      bodyType: parsed.bodyType || 'none',
+      bodyContent: parsed.bodyContent || '',
+      authType: parsed.authType || 'none',
+      authBearerToken: parsed.authBearerToken,
+      authBasicUser: parsed.authBasicUser,
+      authBasicPass: parsed.authBasicPass,
+      useCorsProxy: false,
+    };
+
+    setActiveRequest(newReq);
+    setShowCurlModal(false);
+    setCurlInput('');
+    setCurlModalError(null);
+    setStudioMode('client');
   };
 
   // Add / Save Request
@@ -871,7 +670,7 @@ export default function ApiStudioView() {
 
   const handleCreateNewRequest = () => {
     const newReq: ApiRequestItem = {
-      id: `req-${Date.now()}`,
+      id: nextRequestId('req'),
       name: 'Untitled Request',
       method: 'GET',
       url: 'https://jsonplaceholder.typicode.com/posts/1',
@@ -887,14 +686,22 @@ export default function ApiStudioView() {
   };
 
   const handleCreateCollection = () => {
-    const name = prompt('Enter new Collection name:');
-    if (!name || !name.trim()) return;
+    setNewCollectionName('');
+    setShowNewCollectionInput(true);
+  };
+
+  const handleConfirmCreateCollection = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newCollectionName.trim();
+    if (!trimmed) return;
     const newCol: ApiCollection = {
-      id: `col-${Date.now()}`,
-      name: name.trim(),
+      id: nextRequestId('col'),
+      name: trimmed,
       requests: [],
     };
     setCollections(prev => [...prev, newCol]);
+    setNewCollectionName('');
+    setShowNewCollectionInput(false);
   };
 
   const handleDeleteRequest = (reqId: string) => {
@@ -1014,17 +821,28 @@ export default function ApiStudioView() {
     return map;
   }, [filteredSwaggerRoutes]);
 
-  // Fetch Swagger Spec from URL
+  // Fetch Swagger Spec from URL with scheme check & timeout
   const handleFetchSwaggerUrl = async (urlToFetch?: string) => {
-    const target = urlToFetch || swaggerUrlInput.trim();
-    if (!target) return;
+    const rawTarget = (urlToFetch || swaggerUrlInput).trim();
+    if (!rawTarget) return;
+
+    const validation = validateHttpUrl(rawTarget);
+    if (!validation.ok) {
+      setSwaggerError(validation.error);
+      return;
+    }
 
     setSwaggerLoading(true);
     setSwaggerError(null);
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), SWAGGER_FETCH_TIMEOUT_MS);
+
     try {
-      const fetchUrl = swaggerUseProxy ? `https://corsproxy.io/?url=${encodeURIComponent(target)}` : target;
-      const res = await fetch(fetchUrl);
+      const fetchUrl = swaggerUseProxy
+        ? `https://corsproxy.io/?url=${encodeURIComponent(validation.url)}`
+        : validation.url;
+      const res = await fetch(fetchUrl, { signal: controller.signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
       const text = await res.text();
@@ -1038,20 +856,34 @@ export default function ApiStudioView() {
         setSwaggerFormat('yaml');
       }
     } catch (err: unknown) {
+      const msg =
+        err instanceof Error && err.name === 'AbortError'
+          ? 'Request timed out after 15 seconds.'
+          : err instanceof Error
+            ? err.message
+            : 'Network error';
       setSwaggerError(
-        `Failed to fetch Swagger spec: ${err instanceof Error ? err.message : 'Network error'}. You can also download the file and use "Upload File".`
+        `Failed to fetch Swagger spec: ${msg}. You can also download the file and use "Upload File".`
       );
     } finally {
+      clearTimeout(timeoutId);
       setSwaggerLoading(false);
     }
   };
 
-  // Handle Swagger File Upload (.json, .yaml, .yml)
+  // Handle Swagger File Upload (.json, .yaml, .yml) with 5 MB limit
   const handleSwaggerFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (file.size > MAX_SWAGGER_FILE_BYTES) {
+      setSwaggerError('Specification file exceeds the 5 MB limit. Please upload a smaller OpenAPI document.');
+      e.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
+    reader.onerror = () => setSwaggerError('Failed to read the selected specification file.');
     reader.onload = evt => {
       const content = evt.target?.result;
       if (typeof content === 'string') {
@@ -1155,7 +987,7 @@ export default function ApiStudioView() {
     }
 
     const newReq: ApiRequestItem = {
-      id: `req-swg-${Date.now()}`,
+      id: nextRequestId('req-swg'),
       name: route.summary || `${route.method} ${route.path}`,
       method: route.method,
       url: fullUrl,
@@ -1185,14 +1017,14 @@ export default function ApiStudioView() {
       }
 
       return {
-        id: `req-imp-${idx}-${Date.now()}`,
+        id: nextRequestId(`req-imp-${idx}`),
         name: route.summary || `${route.method} ${route.path}`,
         method: route.method,
         url: fullUrl,
         params: (route.parameters || [])
           .filter(p => p.in === 'query')
           .map(p => ({
-            id: Math.random().toString(36).substring(2, 9),
+            id: nextRequestId('p'),
             key: p.name,
             value: '',
             enabled: p.required || false,
@@ -1206,7 +1038,7 @@ export default function ApiStudioView() {
     });
 
     const newCollection: ApiCollection = {
-      id: `col-swg-${Date.now()}`,
+      id: nextRequestId('col-swg'),
       name: `${swaggerRoutesInfo.title} (${newRequests.length} endpoints)`,
       requests: newRequests,
     };
@@ -1303,6 +1135,37 @@ export default function ApiStudioView() {
                 <FolderPlus size={15} />
               </button>
             </div>
+
+            {showNewCollectionInput && (
+              <form onSubmit={handleConfirmCreateCollection} className="p-2 border-b border-[#2b382c] bg-[#111612] space-y-1.5">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newCollectionName}
+                  onChange={e => setNewCollectionName(e.target.value)}
+                  placeholder="Collection name..."
+                  className="w-full px-2 py-1 bg-[#0d120f] border border-[#344435] rounded text-[11px] text-[#e4ebdd] focus:outline-none focus:border-[#c8edb6]"
+                />
+                <div className="flex justify-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowNewCollectionInput(false);
+                      setNewCollectionName('');
+                    }}
+                    className="px-2 py-0.5 text-[10px] text-[#b1bea8] hover:text-[#e4ebdd]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-2 py-0.5 rounded bg-[#c8edb6] text-[#0d120f] text-[10px] font-bold hover:bg-[#d9f6ca]"
+                  >
+                    Create
+                  </button>
+                </div>
+              </form>
+            )}
 
             {/* Search collections */}
             <div className="p-2 border-b border-[#2b382c]">
@@ -2329,14 +2192,26 @@ export default function ApiStudioView() {
 
             <textarea
               value={curlInput}
-              onChange={e => setCurlInput(e.target.value)}
+              onChange={e => {
+                setCurlInput(e.target.value);
+                if (curlModalError) setCurlModalError(null);
+              }}
               placeholder="curl -X POST https://api.example.com/v1/users -H 'Content-Type: application/json' -d '{...}'"
               className="w-full h-36 p-3 bg-[#0d120f] border border-[#344435] rounded-xl font-mono text-xs text-[#e4ebdd] focus:outline-none focus:border-[#c8edb6] resize-none"
             />
 
+            {curlModalError && (
+              <div role="alert" className="text-xs text-[#f19aa6] bg-[#f19aa6]/10 border border-[#f19aa6]/30 rounded-lg px-3 py-2">
+                {curlModalError}
+              </div>
+            )}
+
             <div className="flex justify-end gap-2">
               <button
-                onClick={() => setShowCurlModal(false)}
+                onClick={() => {
+                  setShowCurlModal(false);
+                  setCurlModalError(null);
+                }}
                 className="px-3 py-1.5 rounded-lg text-xs text-[#b1bea8] hover:bg-[#344435]"
               >
                 Cancel

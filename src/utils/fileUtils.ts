@@ -29,8 +29,8 @@ export async function readDirectoryHandle(
   handle: FileSystemDirectoryHandle,
   basePath = ''
 ): Promise<Record<string, string>> {
-  const files: Record<string, string> = {};
-  for await (const [name, entry] of (handle as any).entries()) {
+  const files: Record<string, string> = Object.create(null) as Record<string, string>;
+  for await (const [name, entry] of handle.entries()) {
     const path = basePath ? `${basePath}/${name}` : name;
     if (entry.kind === 'file') {
       const file = await entry.getFile();
@@ -55,32 +55,36 @@ export function buildDiffTree(
   type DiffStatus = import('../types').DiffStatus;
 
   const allPaths = new Set([...Object.keys(leftFiles), ...Object.keys(rightFiles)]);
-  const dirMap: Record<string, DiffItem> = {};
+  const dirMap = new Map<string, DiffItem>();
 
   // Create a dir node and all its ancestor dirs
   const ensureDir = (dirPath: string): DiffItem => {
-    if (!dirMap[dirPath]) {
+    let existing = dirMap.get(dirPath);
+    if (!existing) {
       const parts = dirPath.split('/');
-      dirMap[dirPath] = {
+      existing = {
         path: dirPath,
         name: parts[parts.length - 1],
         isDirectory: true,
         status: 'identical',
         children: [],
       };
+      dirMap.set(dirPath, existing);
     }
-    return dirMap[dirPath];
+    return existing;
   };
 
   // Build all file items and ensure all ancestor dirs exist
   const fileItems: Array<{ item: DiffItem; parts: string[] }> = [];
   for (const p of Array.from(allPaths).sort()) {
-    const inLeft = p in leftFiles;
-    const inRight = p in rightFiles;
+    const inLeft = Object.prototype.hasOwnProperty.call(leftFiles, p);
+    const inRight = Object.prototype.hasOwnProperty.call(rightFiles, p);
+    const leftContent = inLeft ? leftFiles[p] : undefined;
+    const rightContent = inRight ? rightFiles[p] : undefined;
     let status: DiffStatus;
     if (!inLeft) status = 'added';
     else if (!inRight) status = 'removed';
-    else if (leftFiles[p] !== rightFiles[p]) status = 'modified';
+    else if (leftContent !== rightContent) status = 'modified';
     else status = 'identical';
 
     const parts = p.split('/');
@@ -90,8 +94,8 @@ export function buildDiffTree(
         name: parts[parts.length - 1],
         isDirectory: false,
         status,
-        leftContent: leftFiles[p],
-        rightContent: rightFiles[p],
+        leftContent,
+        rightContent,
       },
       parts,
     });
@@ -99,25 +103,23 @@ export function buildDiffTree(
     // Ensure all ancestor dirs exist and propagate non-identical status upward
     for (let i = 1; i < parts.length; i++) {
       const dirPath = parts.slice(0, i).join('/');
-      ensureDir(dirPath);
-      if (status !== 'identical') dirMap[dirPath].status = 'modified';
+      const dir = ensureDir(dirPath);
+      if (status !== 'identical') dir.status = 'modified';
     }
   }
 
   // Place each file into its immediate parent dir (or root)
   for (const { item, parts } of fileItems) {
-    if (parts.length === 1) {
-      // root-level file — added to result below
-    } else {
-      dirMap[parts.slice(0, -1).join('/')].children!.push(item);
+    if (parts.length > 1) {
+      dirMap.get(parts.slice(0, -1).join('/'))?.children?.push(item);
     }
   }
 
   // Place each dir into its immediate parent dir (or root)
-  for (const [dPath, dir] of Object.entries(dirMap)) {
+  for (const [dPath, dir] of dirMap.entries()) {
     const parts = dPath.split('/');
     if (parts.length > 1) {
-      dirMap[parts.slice(0, -1).join('/')].children!.push(dir);
+      dirMap.get(parts.slice(0, -1).join('/'))?.children?.push(dir);
     }
   }
 
@@ -126,7 +128,7 @@ export function buildDiffTree(
   for (const { item, parts } of fileItems) {
     if (parts.length === 1) result.push(item);
   }
-  for (const [dPath, dir] of Object.entries(dirMap)) {
+  for (const [dPath, dir] of dirMap.entries()) {
     if (!dPath.includes('/')) result.push(dir);
   }
 
